@@ -1561,6 +1561,76 @@
       #livePlayerHost.expanded #playerMessage{display:none}
       #livePlayerHost.expanded .tv-controls{padding-block:0}
     }
+    /* TEMA SUTIL DE ANO NOVO (AUTO-DESLIGA APÓS 05/01/2027) */
+    body.ny-season .topbar{border-bottom-color:rgba(245,197,99,0.28);box-shadow:0 1px 18px rgba(245,197,99,0.08)}
+    [data-theme="light"] body.ny-season .topbar{border-bottom-color:rgba(180,130,30,0.28);box-shadow:0 1px 14px rgba(180,130,30,0.08)}
+    .ny-banner{
+      position:relative;
+      overflow:hidden;
+      border-radius:16px;
+      padding:16px 40px 16px 18px;
+      margin-bottom:14px;
+      border:1px solid rgba(245,197,99,0.3);
+      background:
+        radial-gradient(circle at 92% 18%,rgba(245,197,99,0.16),transparent 48%),
+        radial-gradient(circle at 12% 88%,rgba(59,130,246,0.14),transparent 52%),
+        linear-gradient(120deg,#0c1936 0%,#13264d 58%,#1a2c47 100%);
+      color:#f8fafc;
+      box-shadow:0 8px 24px rgba(2,6,23,0.25);
+    }
+    .ny-banner[hidden]{display:none}
+    [data-theme="light"] .ny-banner{
+      border-color:rgba(180,130,30,0.32);
+      background:
+        radial-gradient(circle at 92% 18%,rgba(245,197,99,0.24),transparent 50%),
+        linear-gradient(120deg,#fffdf7 0%,#f5f8ff 65%,#fdf6e3 100%);
+      color:#0f172a;
+      box-shadow:0 6px 20px rgba(15,23,42,0.06);
+    }
+    .ny-kicker{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      font-size:0.7rem;
+      font-weight:800;
+      letter-spacing:1.1px;
+      text-transform:uppercase;
+      color:#f5c563;
+      margin-bottom:5px;
+    }
+    [data-theme="light"] .ny-kicker{color:#9a6700}
+    .ny-title{
+      font-size:clamp(1.02rem,3.8vw,1.2rem);
+      font-weight:800;
+      line-height:1.28;
+      letter-spacing:-0.01em;
+    }
+    .ny-verse{
+      font-size:0.83rem;
+      margin-top:5px;
+      color:rgba(226,232,240,0.82);
+      line-height:1.42;
+      font-style:italic;
+    }
+    [data-theme="light"] .ny-verse{color:#475569}
+    .ny-close{
+      position:absolute;
+      top:10px;
+      right:10px;
+      width:28px;
+      height:28px;
+      border-radius:8px;
+      border:0;
+      background:transparent;
+      color:rgba(226,232,240,0.65);
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      font-size:0.95rem;
+    }
+    .ny-close:hover{background:rgba(255,255,255,0.1);color:#fff}
+    [data-theme="light"] .ny-close{color:#64748b}
+    [data-theme="light"] .ny-close:hover{background:rgba(15,23,42,0.07);color:#0f172a}
   </style>
 </head>
 <body>
@@ -1589,6 +1659,16 @@
   <main class="container">
     <!-- ==================== VIEW: HOME ==================== -->
     <section id="view-home" class="page-view active">
+      <!-- Mensagem Sutil de Ano Novo (some sozinha após 05/01/2027) -->
+      <div class="ny-banner" id="nyBanner" hidden>
+        <button type="button" class="ny-close" onclick="fecharBannerAnoNovo()" title="Fechar aviso" aria-label="Fechar mensagem de Ano Novo">✕</button>
+        <div class="ny-kicker">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1Z"/></svg>
+          <span>Maranata TV Web • Feliz 2027</span>
+        </div>
+        <div class="ny-title">Que o novo ano seja de paz, fé e novos começos.</div>
+        <div class="ny-verse">“Eis que faço novas todas as coisas.” — Apocalipse 21:5</div>
+      </div>
       <!-- Ad / Highlight Carousel -->
       <div class="banner-wrap" id="homeBannerWrap"></div>
       <button hidden class="onAir" id="onAirStrip" onclick="irPara('live')">
@@ -5284,7 +5364,27 @@ async function exportarIndexHtml(download){
       initSupabase();
       setInterval(()=>{if(!document.hidden)updateStrip()},5000);startObsProbe();
       document.querySelector('.brand').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();irPara('home')}});
-      carregarClimaBage();
+      function isTemporadaAnoNovo(nowMs = Date.now()) {
+      const inicio = Date.parse("2026-12-28T00:00:00-03:00");
+      const fim = Date.parse("2027-01-05T23:59:59-03:00");
+      return nowMs >= inicio && nowMs <= fim;
+    }
+    function aplicarTemaAnoNovo() {
+      const ativo = isTemporadaAnoNovo();
+      document.body.classList.toggle("ny-season", ativo);
+      const b = $("nyBanner");
+      if (!b) return;
+      let fechado = false;
+      try { fechado = sessionStorage.getItem("maranata_ny2027_closed") === "1"; } catch {}
+      b.hidden = !ativo || fechado;
+    }
+    function fecharBannerAnoNovo() {
+      const b = $("nyBanner");
+      if (b) b.hidden = true;
+      try { sessionStorage.setItem("maranata_ny2027_closed", "1"); } catch {}
+    }
+    aplicarTemaAnoNovo();
+    carregarClimaBage();
       setInterval(()=>{if(!document.hidden)carregarClimaBage()},900000);
     });
   </script>
