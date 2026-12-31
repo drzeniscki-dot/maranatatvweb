@@ -2110,8 +2110,11 @@ const Grade = (() => {
   }
   const modulo=(x,n)=>((x%n)+n)%n;
   function scheduled(data){
-    return DAYS_ORDER.flatMap(day=>(data.schedule[day]||[]).map(it=>({...it,day,at:start(day,it),vid:extractYoutubeId(it.youtube)})))
-    .filter(it=>it.at>=0&&it.vid&&valid(it.duration)).sort((a,b)=>a.at-b.at);
+    return DAYS_ORDER.flatMap(day=>(data.schedule[day]||[]).map(it=>{
+      const m=mediaSourceOf(it);
+      return {...it,day,at:start(day,it),vid:m?.vid||'',mediaUrl:m?.mediaUrl||'',_source:m?.source||''};
+    }))
+    .filter(it=>it.at>=0&&(it.vid||it.mediaUrl)&&valid(it.duration)).sort((a,b)=>a.at-b.at);
   }
   function conflict(data,day,it){
     const at=start(day,it);
@@ -2132,8 +2135,8 @@ const Grade = (() => {
     const now=local(ms);
     for(const p of scheduled(data)){
       const offset=modulo(now.seconds-p.at,week);
-      const key='grade:'+p.id+':'+p.vid+':'+(Math.floor(ms/1000)-offset);
-      if(offset<p.duration&&!failed.has(key))return {...p,source:'youtube',kind:'grade',key,offset};
+      const key='grade:'+p.id+':'+(p.vid||p.mediaUrl)+':'+(Math.floor(ms/1000)-offset);
+      if(offset<p.duration&&!failed.has(key))return {...p,source:p._source||'youtube',kind:'grade',key,offset};
     }
     const baseDj=data.autodj.map(p=>({...p,_m:mediaSourceOf(p)})).filter(p=>valid(p.duration)&&p._m);
     const vinhetas=(data.vinhetas||[]).map(v=>({...v,_m:mediaSourceOf(v)})).filter(v=>valid(v.duration)&&v._m);
@@ -2169,7 +2172,108 @@ const Grade = (() => {
     }
     return null;
   }
-  return {local,duration,format,valid,conflict,plan};
+  function buildDjPlaylist(data){
+    const cfg=data.config||{};
+    const baseDj=(data.autodj||[]).map(p=>({...p,_m:mediaSourceOf(p)})).filter(p=>valid(p.duration)&&p._m);
+    const vinhetas=(data.vinhetas||[]).map(v=>({...v,_m:mediaSourceOf(v)})).filter(v=>valid(v.duration)&&v._m);
+    const every=Number(cfg.vinhetaEvery)||0;
+    const playlist=[];
+    let vIdx=0;
+    baseDj.forEach((item,idx)=>{
+      playlist.push({...item,_kind:'dj'});
+      if(every>0&&vinhetas.length&&((idx+1)%every===0)){
+        const v=vinhetas[vIdx%vinhetas.length];vIdx++;
+        playlist.push({...v,_kind:'vinheta',_slot:idx});
+      }
+    });
+    return playlist;
+  }
+  function fmtClock(secOfDay){
+    const s=modulo(Math.floor(secOfDay),86400);
+    const h=String(Math.floor(s/3600)).padStart(2,'0');
+    const m=String(Math.floor((s%3600)/60)).padStart(2,'0');
+    return h+':'+m;
+  }
+  // Guia inteligente: junta grade fixa + programas reais do Auto DJ (ignorando vinhetas na exibição, mas respeitando o tempo delas no relógio)
+  function timeline(data,dayName,nowMs){
+    const dayIdx=DAYS_ORDER.indexOf(dayName);
+    if(dayIdx<0)return [];
+    const now=local(nowMs);
+    const isToday=now.day===dayName;
+    const nowSecOfDay=modulo(now.seconds,86400);
+    const fixedRaw=(data.schedule&&data.schedule[dayName])||[];
+    const fixed=fixedRaw.map(it=>{
+      const st=start(dayName,it);
+      const sec=st>=0?modulo(st,86400):-1;
+      return {...it,_sec:sec,_end:sec>=0&&valid(it.duration)?sec+it.duration:sec+1800,_kind:'grade'};
+    }).filter(it=>it._sec>=0).sort((a,b)=>a._sec-b._sec);
+
+    const playlist=buildDjPlaylist(data);
+    const totalLen=playlist.reduce((s,p)=>s+p.duration,0);
+    const djEntries=[];
+    if(totalLen>0){
+      const dayDelta=dayIdx-DAYS_ORDER.indexOf(now.day);
+      const startOfDayMs=nowMs - nowSecOfDay*1000 + dayDelta*86400*1000;
+      const windowStartSec=isToday?Math.max(0,nowSecOfDay-60):0;
+      const anchor=Number(data.config?.djAnchor)||0;
+      let cursorSec=windowStartSec;
+      const elapsedAtStart=Math.floor((startOfDayMs+cursorSec*1000-anchor)/1000);
+      let off=modulo(elapsedAtStart,totalLen);
+      let idx=0;
+      for(let i=0;i<playlist.length;i++){
+        if(off<playlist[i].duration){idx=i;break;}
+        off-=playlist[i].duration;
+      }
+      // Recua ao início do bloco atual para exibir o horário real de início do programa no ar
+      let blockStartSec=cursorSec-off;
+      let guard=0;
+      const MAX_SHOW=18;
+      while(blockStartSec<86400 && djEntries.length<MAX_SHOW && guard<500){
+        guard++;
+        const item=playlist[idx%playlist.length];
+        const blockEndSec=blockStartSec+item.duration;
+        if(item._kind==='dj' && blockEndSec>windowStartSec){
+          const coveredByFixed=fixed.some(f=>f._sec<=blockStartSec && f._end>blockStartSec);
+          if(!coveredByFixed){
+            const isNow=isToday && nowSecOfDay>=blockStartSec && nowSecOfDay<blockEndSec;
+            djEntries.push({
+              id:'dj-'+item.id+'-'+Math.floor(blockStartSec),
+              itemId:item.id,
+              title:item.title||'Programação Maranata TV',
+              host:'Programação Contínua (Auto DJ)',
+              duration:item.duration,
+              time:fmtClock(Math.max(0,blockStartSec)),
+              _sec:Math.max(0,blockStartSec),
+              _end:blockEndSec,
+              _kind:'dj',
+              _isNow:isNow
+            });
+          }
+        }
+        blockStartSec=blockEndSec;
+        idx++;
+      }
+    }
+    const merged=[
+      ...fixed.map(f=>({
+        id:f.id,
+        itemId:f.id,
+        title:f.title,
+        host:f.host||'Maranata TV',
+        duration:f.duration||0,
+        youtube:f.youtube||'',
+        url:f.url||'',
+        time:f.time,
+        _sec:f._sec,
+        _end:f._end,
+        _kind:'grade',
+        _isNow:isToday && nowSecOfDay>=f._sec && nowSecOfDay<f._end
+      })),
+      ...djEntries
+    ].sort((a,b)=>a._sec-b._sec);
+    return merged;
+  }
+  return {local,duration,format,valid,conflict,plan,timeline};
 })();
 
     const ADMIN_META = {
@@ -2524,7 +2628,7 @@ function updateStrip(){
   const first=$('homeLiveText');
   first.textContent=p?.kind==='live'?'Ao vivo':'Assistir TV';
   if(currentView==='schedule'){
-    $('scheduleList').querySelectorAll('[data-program]').forEach(row=>row.classList.toggle('now',p?.kind==='grade'&&row.dataset.program===p.id));
+    $('scheduleList').querySelectorAll('[data-program]').forEach(row=>row.classList.toggle('now',(p?.kind==='grade'||p?.kind==='dj')&&row.dataset.program===p.id));
   }
 }
 function updatePlayerLabels(p){
@@ -3284,17 +3388,29 @@ function previewDuration(which){
       ).join("");
       const currentTab=tabs.querySelector('.active');if(currentTab)tabs.scrollLeft=Math.max(0,currentTab.offsetLeft-tabs.offsetLeft-50);
       const listEl = document.getElementById("scheduleList");
-      const items = (STATE.schedule && STATE.schedule[currentScheduleDay]) || [];
+      const nowMs = channelTime();
+      const items = Grade.timeline(STATE, currentScheduleDay, nowMs);
       if (items.length === 0) {
-        listEl.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">Nenhum horário agendado para este dia.</div>';
+        listEl.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">Nenhum programa agendado ou no Auto DJ para este dia.</div>';
         return;
       }
-      listEl.innerHTML = items.slice().sort((a, b) => (a.time || "").localeCompare(b.time || "")).map(it =>
-        '<div class="schedule-item" data-program="'+it.id+'"><span class="schedule-time">'+escapeHtml(it.time)+'</span>'
-        +'<div style="flex:1;min-width:0"><strong>'+escapeHtml(it.title)+'</strong>'
-        +'<p style="font-size:.82rem;color:var(--text-muted)">'+escapeHtml(it.host||"Maranata TV")+
-        (it.duration&&it.youtube?' • '+Grade.format(it.duration):' • Aviso')+'</p></div></div>' 
-      ).join("");
+      let nextMarked = false;
+      listEl.innerHTML = items.map(it => {
+        const isNow = Boolean(it._isNow);
+        const isNext = !isNow && !nextMarked && items.some(x=>x._isNow);
+        if(isNext) nextMarked = true;
+        const badge = isNow
+          ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#dc2626;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle;">NO AR AGORA</span>'
+          : isNext
+            ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(37,99,235,.15);color:#2563eb;font-size:.72rem;font-weight:700;vertical-align:middle;">A SEGUIR</span>'
+            : '';
+        const meta = it._kind === 'dj'
+          ? 'Auto DJ • ' + Grade.format(it.duration)
+          : escapeHtml(it.host || "Maranata TV") + (it.duration && (it.youtube || it.url) ? ' • ' + Grade.format(it.duration) : ' • Aviso');
+        return '<div class="schedule-item'+(isNow?' now':'')+'" data-program="'+escapeHtml(it.itemId||it.id)+'"><span class="schedule-time">'+escapeHtml(it.time)+'</span>'
+          +'<div style="flex:1;min-width:0"><strong>'+escapeHtml(it.title)+'</strong>'+badge
+          +'<p style="font-size:.82rem;color:var(--text-muted)">'+meta+'</p></div></div>';
+      }).join("");
       updateStrip();
     }
     function selecionarDiaGrade(day) {
@@ -4159,7 +4275,7 @@ function copiarLinkR2(url){
   }
 }
 async function apagarArquivoR2(key,name){
-  if(!confirm('Apagar definitivamente "'+name+'" do Cloudflare R2 para liberar espaço?\n\nLembre de remover o item também da lista do Auto DJ ou Vinhetas se ainda estiver lá.'))return;
+  if(!confirm('Apagar definitivamente "'+name+'" do Cloudflare R2?\n\nSe esse vídeo estiver no Auto DJ, Vinhetas ou Programação, ele também será removido automaticamente da grade.'))return;
   try{
     const token=await getAdminJwt();
     const res=await fetch('/api/r2/delete?key='+encodeURIComponent(key),{
@@ -4168,7 +4284,33 @@ async function apagarArquivoR2(key,name){
     });
     const data=await res.json().catch(()=>({}));
     if(!res.ok)throw Error(data.error||'Erro ao apagar vídeo.');
-    showToast('Vídeo apagado! Espaço liberado.');
+    const encodedPath='/media/'+encodeURIComponent(key).replace(/%2F/g,'/');
+    const rawPath='/media/'+key;
+    const matchesDeleted=item=>{
+      const u=String(item?.url||item?.youtube||'');
+      return Boolean(u&&(u.endsWith(encodedPath)||u.endsWith(rawPath)));
+    };
+    let removedCount=0;
+    const hasMatches=(STATE.autodj||[]).some(matchesDeleted)
+      ||(STATE.vinhetas||[]).some(matchesDeleted)
+      ||DAYS_ORDER.some(d=>(STATE.schedule?.[d]||[]).some(matchesDeleted));
+    if(hasMatches){
+      await publish(s=>{
+        const djBefore=(s.autodj||[]).length;
+        s.autodj=(s.autodj||[]).filter(it=>!matchesDeleted(it));
+        removedCount+=djBefore-s.autodj.length;
+        const vinBefore=(s.vinhetas||[]).length;
+        s.vinhetas=(s.vinhetas||[]).filter(it=>!matchesDeleted(it));
+        removedCount+=vinBefore-s.vinhetas.length;
+        for(const d of DAYS_ORDER){
+          const before=(s.schedule?.[d]||[]).length;
+          if(s.schedule?.[d])s.schedule[d]=s.schedule[d].filter(it=>!matchesDeleted(it));
+          removedCount+=before-(s.schedule?.[d]?.length||0);
+        }
+      },'Vídeo apagado do R2 e removido automaticamente da grade!');
+    }else{
+      showToast('Vídeo apagado do R2! Espaço liberado.');
+    }
     carregarBibliotecaR2();
   }catch(e){
     showToast('Erro ao apagar: '+(e?.message||e));
