@@ -1563,7 +1563,7 @@
     }
     /* GRADIENTE SUAVE CONTÍNUO NO TOPO (ESTILO ORIGINAL MARANATA) */
     body{
-      background-image:linear-gradient(180deg,#0c1e4a 0px,#0d1b3b 160px,#0b1326 360px,var(--bg) 560px);
+      background-image:linear-gradient(180deg,#0c1e4a 0px,#0d1b3b 170px,#0b1326 380px,var(--bg) 600px);
       background-repeat:no-repeat;
     }
     [data-theme="light"] body{
@@ -1571,18 +1571,93 @@
       background-repeat:no-repeat;
     }
 
+    /* CARD MARANATA TV WEB — HARMONIZADO COM BARRA ANIMADA + LOGO ANIMADO */
+    .banner-fallback.intro{
+      position:relative;
+      isolation:isolate;
+      overflow:hidden;
+      padding:26px 35% 30px 22px;
+      border-radius:16px;
+      border:1px solid rgba(147,197,253,0.22);
+      background:
+        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(59,130,246,0.26),transparent 66%),
+        linear-gradient(125deg,#0a1836 0%,#122859 56%,#163470 100%);
+      box-shadow:0 10px 28px rgba(2,6,23,0.3);
+    }
+    /* Remove faixas diagonais duras antigas e aplica barra animada + brilho suave */
+    .banner-fallback.intro::before{
+      content:"";
+      position:absolute;
+      left:0;right:0;bottom:0;top:auto;
+      width:100%;height:4px;
+      transform:none;
+      z-index:2;
+      border:0;
+      box-shadow:0 0 14px rgba(59,130,246,0.55);
+      background:linear-gradient(90deg,#1d4ed8,#38bdf8,#93c5fd,#f5c563,#38bdf8,#1d4ed8);
+      background-size:240% 100%;
+      animation:maranataBarFlow 4.5s linear infinite;
+    }
+    .banner-fallback.intro::after{
+      content:"";
+      position:absolute;
+      top:-20%;left:-60%;right:auto;bottom:auto;
+      width:46%;height:140%;
+      transform:skewX(-22deg);
+      z-index:1;
+      opacity:1;
+      border:0;
+      box-shadow:none;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,0.09),transparent);
+      pointer-events:none;
+      animation:maranataSheen 6s ease-in-out infinite;
+    }
+    .banner-fallback.intro .hero-logo{
+      z-index:2;
+      animation:maranataLogoFloat 4.2s ease-in-out infinite;
+      filter:drop-shadow(0 6px 14px rgba(2,6,23,0.45)) drop-shadow(0 0 14px rgba(56,189,248,0.28));
+    }
+    .banner-fallback.intro .hero-logo.marca-original{
+      animation:maranataLogoFloatOrig 4.2s ease-in-out infinite;
+      filter:drop-shadow(0 6px 14px rgba(2,6,23,0.45)) drop-shadow(0 0 14px rgba(56,189,248,0.28));
+    }
+    .banner-fallback.intro h3{color:#ffffff;position:relative;z-index:2}
+    .banner-fallback.intro p{color:#dbeafe;position:relative;z-index:2}
+    .banner-fallback.intro .banner-tag{position:relative;z-index:2;background:rgba(7,20,52,0.62);border:1px solid rgba(147,197,253,0.25);color:#f5cc6a}
+
+    @keyframes maranataBarFlow{
+      0%{background-position:0% 50%}
+      100%{background-position:240% 50%}
+    }
+    @keyframes maranataSheen{
+      0%,55%{left:-65%}
+      100%{left:135%}
+    }
+    @keyframes maranataLogoFloat{
+      0%,100%{transform:translateY(0) scale(1)}
+      50%{transform:translateY(-4px) scale(1.04)}
+    }
+    @keyframes maranataLogoFloatOrig{
+      0%,100%{transform:translateY(0) scale(1.22)}
+      50%{transform:translateY(-4px) scale(1.27)}
+    }
+
     /* TEMA COMPLETO DE ANO NOVO 2027 (AUTO-DESLIGA APÓS 05/01/2027) */
     body.ny-season{
       background-image:
-        radial-gradient(ellipse 85% 320px at 80% 0%,rgba(245,197,99,0.14),transparent 72%),
-        radial-gradient(ellipse 70% 260px at 15% 4%,rgba(253,224,71,0.08),transparent 70%),
+        radial-gradient(ellipse 85% 320px at 82% 0%,rgba(245,197,99,0.16),transparent 72%),
+        radial-gradient(ellipse 70% 260px at 14% 4%,rgba(253,224,71,0.1),transparent 70%),
+        radial-gradient(1.5px 1.5px at 12% 22%,rgba(253,230,138,0.55),transparent),
+        radial-gradient(1.5px 1.5px at 84% 28%,rgba(253,230,138,0.5),transparent),
+        radial-gradient(2px 2px at 42% 16%,rgba(245,197,99,0.45),transparent),
         linear-gradient(180deg,#0c1f4d 0px,#0e1f44 170px,#0b1429 380px,var(--bg) 600px);
       background-repeat:no-repeat;
     }
     [data-theme="light"] body.ny-season{
       background-image:
-        radial-gradient(ellipse 85% 260px at 82% 0%,rgba(245,197,99,0.18),transparent 70%),
-        linear-gradient(180deg,#122c69 0px,#1d3f88 115px,#4e72bc 230px,#c4d4f1 345px,#eef3fb 435px,var(--bg) 530px);
+        radial-gradient(ellipse 85% 280px at 84% 0%,rgba(245,197,99,0.28),transparent 70%),
+        radial-gradient(ellipse 70% 240px at 12% 4%,rgba(251,191,36,0.16),transparent 68%),
+        linear-gradient(180deg,#122c69 0px,#23468f 95px,#7d9bd6 195px,#f7efe0 315px,#fffdf6 430px,var(--bg) 540px);
       background-repeat:no-repeat;
     }
     /* Topbar sempre azul-marinho em claro e escuro para manter texto e ícones 100% legíveis */
@@ -1591,7 +1666,7 @@
       position:sticky;
       background:linear-gradient(90deg,#0a193b 0%,#122756 52%,#0c1c42 100%);
       color:#ffffff;
-      border-bottom:1px solid rgba(245,197,99,0.42);
+      border-bottom:1px solid rgba(245,197,99,0.46);
       box-shadow:0 4px 22px rgba(2,6,23,0.28);
     }
     body.ny-season .topbar::after{
@@ -1606,7 +1681,7 @@
     body.ny-season .topbar .brand-sub,
     [data-theme="light"] body.ny-season .topbar .brand-sub{color:#f5c563 !important}
     body.ny-season .topbar .icon-btn,
-    [data-theme="light"] body.ny-season .topbar .icon-btn{color:#ffffff !important;background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.16)}
+    [data-theme="light"] body.ny-season .topbar .icon-btn{color:#ffffff !important;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2)}
     .ny-brand-pill{
       display:none;
       align-items:center;
@@ -1623,41 +1698,76 @@
       white-space:nowrap;
     }
     body.ny-season .ny-brand-pill{display:inline-flex}
+    /* Card Maranata TV Web harmonizado com Ano Novo (escuro e claro) */
+    body.ny-season .banner-fallback.intro{
+      border-color:rgba(245,197,99,0.42);
+      background:
+        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(245,197,99,0.22),transparent 66%),
+        radial-gradient(ellipse 60% 70% at 15% 15%,rgba(59,130,246,0.18),transparent 64%),
+        linear-gradient(125deg,#09152f 0%,#13254c 56%,#212c46 100%);
+      box-shadow:0 12px 30px rgba(2,6,23,0.36), inset 0 1px 0 rgba(254,240,138,0.22);
+    }
+    body.ny-season .banner-fallback.intro::before{
+      background:linear-gradient(90deg,#92400e,#f5c563,#fef08a,#d97706,#f5c563,#92400e);
+      background-size:240% 100%;
+      box-shadow:0 0 14px rgba(245,197,99,0.55);
+    }
+    body.ny-season .banner-fallback.intro .hero-logo,
+    body.ny-season .banner-fallback.intro .hero-logo.marca-original{
+      filter:drop-shadow(0 6px 14px rgba(2,6,23,0.45)) drop-shadow(0 0 16px rgba(245,197,99,0.36));
+    }
+    [data-theme="light"] body.ny-season .banner-fallback.intro{
+      border-color:rgba(180,130,30,0.42);
+      background:
+        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(251,191,36,0.28),transparent 66%),
+        linear-gradient(125deg,#fffdf7 0%,#f5f8ff 56%,#fef3d4 100%);
+      box-shadow:0 10px 24px rgba(180,130,30,0.12);
+    }
+    [data-theme="light"] body.ny-season .banner-fallback.intro h3{color:#0f172a}
+    [data-theme="light"] body.ny-season .banner-fallback.intro p{color:#475569}
+    [data-theme="light"] body.ny-season .banner-fallback.intro .banner-tag{
+      background:#fef3c7;
+      border-color:rgba(180,130,30,0.38);
+      color:#92400e;
+    }
     body.ny-season .card{
-      border-color:rgba(245,197,99,0.24);
-      box-shadow:0 8px 26px rgba(2,6,23,0.22), inset 0 1px 0 rgba(253,230,138,0.12);
+      border-color:rgba(245,197,99,0.28);
+      box-shadow:0 8px 26px rgba(2,6,23,0.24), inset 0 1px 0 rgba(253,230,138,0.14);
     }
     [data-theme="light"] body.ny-season .card{
-      border-color:rgba(180,130,30,0.22);
-      box-shadow:0 6px 20px rgba(15,23,42,0.06);
+      border-color:rgba(180,130,30,0.28);
+      box-shadow:0 6px 20px rgba(180,130,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
     }
     body.ny-season .onAir{
-      border-color:rgba(245,197,99,0.38);
-      background:linear-gradient(90deg,rgba(16,32,68,0.92),rgba(28,42,74,0.92));
+      border-color:rgba(245,197,99,0.42);
+      background:linear-gradient(90deg,rgba(16,32,68,0.92),rgba(34,42,68,0.92));
     }
     [data-theme="light"] body.ny-season .onAir{
-      border-color:rgba(180,130,30,0.32);
-      background:rgba(255,255,255,0.92);
+      border-color:rgba(180,130,30,0.38);
+      background:linear-gradient(90deg,#fffbeb,#f3f7ff);
     }
     body.ny-season .app-tile .tile-icon{
-      box-shadow:0 6px 18px rgba(15,23,42,0.22), inset 0 0 0 1px rgba(253,230,138,0.28);
+      box-shadow:0 6px 18px rgba(245,197,99,0.18), inset 0 0 0 1.2px rgba(253,230,138,0.35);
     }
-    body.ny-season .site-footer{
-      border-top:1px solid rgba(245,197,99,0.3);
-    }
+    body.ny-season .section-head h2{color:#fef3c7}
+    [data-theme="light"] body.ny-season .section-head h2{color:#78350f}
+    body.ny-season .site-footer{border-top:1px solid rgba(245,197,99,0.34)}
+
+    /* Banner de Ano Novo 2027 (escuro meia-noite e claro champanhe/marfim) */
     .ny-banner{
       position:relative;
       overflow:hidden;
       border-radius:18px;
       padding:22px 20px 20px;
       margin-bottom:16px;
-      border:1px solid rgba(245,197,99,0.44);
+      border:1.5px solid rgba(245,197,99,0.48);
       background:
-        radial-gradient(ellipse 70% 80% at 92% 10%,rgba(253,224,71,0.22),transparent 62%),
-        radial-gradient(ellipse 65% 75% at 8% 92%,rgba(59,130,246,0.24),transparent 64%),
-        linear-gradient(135deg,#0a1838 0%,#132a5c 55%,#1b325c 100%);
+        radial-gradient(circle at 88% 18%,rgba(253,224,71,0.28),transparent 42%),
+        radial-gradient(circle at 12% 15%,rgba(245,158,11,0.18),transparent 40%),
+        radial-gradient(circle at 50% 100%,rgba(37,99,235,0.22),transparent 55%),
+        linear-gradient(135deg,#081229 0%,#12234b 52%,#1f2942 100%);
       color:#f8fafc;
-      box-shadow:0 12px 30px rgba(2,6,23,0.34), inset 0 1px 0 rgba(254,240,138,0.28);
+      box-shadow:0 12px 32px rgba(2,6,23,0.42), inset 0 1px 0 rgba(254,240,138,0.32);
     }
     .ny-banner::before{
       content:"";
@@ -1670,10 +1780,19 @@
         radial-gradient(2px 2px at 90% 62%,#fde68a,transparent),
         radial-gradient(1.5px 1.5px at 34% 78%,#fcd34d,transparent),
         radial-gradient(2px 2px at 54% 16%,#fef9c3,transparent);
-      opacity:0.7;
+      opacity:0.75;
       pointer-events:none;
     }
     .ny-banner[hidden]{display:none}
+    [data-theme="light"] .ny-banner{
+      border-color:rgba(180,130,30,0.45);
+      background:
+        radial-gradient(circle at 88% 18%,rgba(251,191,36,0.34),transparent 46%),
+        radial-gradient(circle at 14% 20%,rgba(245,158,11,0.16),transparent 42%),
+        linear-gradient(135deg,#fffbeb 0%,#fef9e7 52%,#eef4ff 100%);
+      color:#0f172a;
+      box-shadow:0 10px 26px rgba(180,130,30,0.14);
+    }
     .ny-banner-inner{position:relative;z-index:1}
     .ny-top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .ny-kicker{
@@ -1690,6 +1809,7 @@
       text-transform:uppercase;
       color:#fde68a;
     }
+    [data-theme="light"] .ny-kicker{background:#fef3c7;border-color:rgba(180,130,30,0.4);color:#92400e}
     .ny-year-row{
       display:flex;
       align-items:baseline;
@@ -1708,12 +1828,17 @@
       color:transparent;
       filter:drop-shadow(0 2px 10px rgba(245,197,99,0.28));
     }
+    [data-theme="light"] .ny-year{
+      background:linear-gradient(135deg,#b45309 0%,#d97706 55%,#78350f 100%);
+      -webkit-background-clip:text;
+      background-clip:text;
+      filter:none;
+    }
     .ny-title{
       font-size:clamp(1.08rem,4vw,1.26rem);
       font-weight:800;
       line-height:1.25;
       letter-spacing:-0.01em;
-      color:#ffffff;
     }
     .ny-verse{
       font-size:0.86rem;
@@ -1722,6 +1847,7 @@
       line-height:1.45;
       font-style:italic;
     }
+    [data-theme="light"] .ny-verse{color:#475569}
     .ny-countdown{
       margin-top:14px;
       display:flex;
@@ -1742,6 +1868,11 @@
       color:#fef3c7;
       font-variant-numeric:tabular-nums;
     }
+    [data-theme="light"] .ny-cd-pill{
+      background:rgba(255,255,255,0.88);
+      border-color:rgba(180,130,30,0.36);
+      color:#92400e;
+    }
     .ny-close{
       position:absolute;
       top:12px;
@@ -1759,6 +1890,7 @@
       font-size:0.95rem;
     }
     .ny-close:hover{background:rgba(245,197,99,0.22);color:#fff}
+    [data-theme="light"] .ny-close{background:rgba(255,255,255,0.75);color:#78350f;border-color:rgba(180,130,30,0.3)}
   </style>
 </head>
 <body>
