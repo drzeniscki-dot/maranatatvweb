@@ -2214,7 +2214,7 @@ const Grade = (() => {
     if(totalLen>0){
       const dayDelta=dayIdx-DAYS_ORDER.indexOf(now.day);
       const startOfDayMs=nowMs - nowSecOfDay*1000 + dayDelta*86400*1000;
-      const windowStartSec=isToday?Math.max(0,nowSecOfDay-60):0;
+      const windowStartSec=isToday?nowSecOfDay:0;
       const anchor=Number(data.config?.djAnchor)||0;
       let cursorSec=windowStartSec;
       const elapsedAtStart=Math.floor((startOfDayMs+cursorSec*1000-anchor)/1000);
@@ -3183,13 +3183,29 @@ function previewDuration(which){
         grid.innerHTML = '<p style="color:var(--text-muted);font-size:0.88rem;">Seja um apoiador da Maranata TV!</p>';
         return;
       }
+      const sponsorLinkLabel = u => {
+        const low = String(u || '').toLowerCase();
+        if (low.includes('instagram.com')) return 'Instagram ↗';
+        if (low.includes('facebook.com') || low.includes('fb.com')) return 'Facebook ↗';
+        if (low.includes('youtube.com') || low.includes('youtu.be')) return 'YouTube ↗';
+        if (low.includes('wa.me') || low.includes('whatsapp.com')) return 'WhatsApp ↗';
+        if (low.includes('tiktok.com')) return 'TikTok ↗';
+        return 'Visitar página ↗';
+      };
       grid.innerHTML = sponsors.map(s => {
         const logoSrc = s.logo || getIgrejaLogoSrc();
-        const openTag = s.url ? '<a class="sponsor-card" href="' + escapeHtml(s.url) + '" target="_blank" rel="noopener">' : '<div class="sponsor-card">';
-        const closeTag = s.url ? '</a>' : '</div>';
+        const hasUrl = Boolean(s.url);
+        const openTag = hasUrl
+          ? '<a class="sponsor-card" style="text-decoration:none;color:inherit;cursor:pointer;transition:transform .15s,border-color .15s;" href="' + escapeHtml(s.url) + '" target="_blank" rel="noopener noreferrer">'
+          : '<div class="sponsor-card">';
+        const closeTag = hasUrl ? '</a>' : '</div>';
+        const linkHint = hasUrl
+          ? '<span style="margin-top:6px;font-size:0.75rem;font-weight:700;color:var(--accent,#2563eb);">' + sponsorLinkLabel(s.url) + '</span>'
+          : '';
         return openTag
           + '<img class="sponsor-logo" src="' + escapeHtml(logoSrc) + '" alt="' + escapeHtml(s.name) + '" onerror="this.src=DEFAULT_IGREJA_B64" />'
           + '<span class="sponsor-name">' + escapeHtml(s.name) + '</span>'
+          + linkHint
           + closeTag;
       }).join("");
     }
@@ -3397,7 +3413,7 @@ function previewDuration(which){
       let nextMarked = false;
       listEl.innerHTML = items.map(it => {
         const isNow = Boolean(it._isNow);
-        const isNext = !isNow && !nextMarked && items.some(x=>x._isNow);
+        const isNext = !isNow && !nextMarked && (items.some(x=>x._isNow) || (Grade.local(nowMs).day===currentScheduleDay && it._sec>=((Grade.local(nowMs).seconds)%86400)));
         if(isNext) nextMarked = true;
         const badge = isNow
           ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#dc2626;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle;">NO AR AGORA</span>'
@@ -3914,13 +3930,15 @@ async function fazerLogout(){
       else if (tab === "patrocinadores") {
         const list = STATE.sponsors || [];
         area.innerHTML = '<div class="admin-section">'
-          + '<div class="card"><h3 style="margin-bottom:12px;">+ Novo Patrocinador / Apoiador</h3>'
+          + '<div class="card"><h3 id="spHeading" style="margin-bottom:12px;">+ Novo Patrocinador / Apoiador</h3>'
           + '<div class="form-group"><label class="form-label">Nome</label><input id="admSpName" class="input" placeholder="Ex: Igreja / Empresa" /></div>'
-          + '<div class="form-group"><label class="form-label">URL da Logo (opcional — vazio usa logo da igreja)</label><input id="admSpLogo" class="input" placeholder="https://..." /></div>'
-          + '<div class="form-group"><label class="form-label">Site ou Instagram (opcional)</label><input id="admSpUrl" class="input" placeholder="https://..." /></div>'
-          + '<button class="btn-primary" onclick="admAddSponsor()">Adicionar Apoiador</button></div>'
+          + '<div class="form-group"><label class="form-label">URL da Foto / Logo (opcional — vazio usa logo da igreja)</label><input id="admSpLogo" class="input" placeholder="https://..." /></div>'
+          + '<div class="form-group"><label class="form-label">Link clicável — Site, Instagram, Facebook ou WhatsApp (opcional)</label><input id="admSpUrl" class="input" placeholder="Ex: @suaigreja ou https://instagram.com/..." />'
+          + '<p class="helper">Quando preenchido, a foto e o card do apoiador ficam clicáveis na página inicial.</p></div>'
+          + '<div class="buttonRow"><button class="btn-primary" id="saveSpBtn" onclick="admAddSponsor()">Adicionar Apoiador</button>'
+          + '<button class="btn-secondary" id="cancelSpBtn" onclick="abrirAbaAdmin(\'patrocinadores\')" hidden>Cancelar</button></div></div>'
           + '<div class="card"><h3 style="margin-bottom:12px;">Apoiadores (' + list.length + ')</h3>'
-          + list.map(s => '<div class="admin-list-item"><div class="admin-list-info"><div class="admin-list-title">' + escapeHtml(s.name) + '</div><div class="admin-list-sub">' + escapeHtml(s.url || "Sem link") + '</div></div><button class="btn-danger" onclick="admDelSponsor(\'' + escapeHtml(s.id) + '\')">Excluir</button></div>').join("")
+          + list.map(s => '<div class="admin-list-item"><div class="admin-list-info"><div class="admin-list-title">' + escapeHtml(s.name) + '</div><div class="admin-list-sub">' + escapeHtml(s.url || "Sem link (toque em Editar para adicionar)") + '</div></div><div class="buttonRow"><button class="btn-secondary" onclick="editSponsor(\'' + escapeHtml(s.id) + '\')">Editar</button><button class="btn-danger" onclick="admDelSponsor(\'' + escapeHtml(s.id) + '\')">Excluir</button></div></div>').join("")
           + '</div></div>';
       }
       else if (tab === "config") {
@@ -4489,12 +4507,37 @@ function admAddSchedule(){
 function admDelSchedule(day,id){
   if(confirm('Retirar o programa da grade semanal?'))publish(s=>s.schedule[day]=s.schedule[day].filter(x=>x.id!==id),'Programa removido.');
 }
+function normalizeSponsorLink(raw){
+  let v=String(raw||'').trim();
+  if(!v)return '';
+  if(v.startsWith('@'))v='https://instagram.com/'+v.slice(1).replace(/^\/+/,'');
+  else if(!/^https?:\/\//i.test(v))v='https://'+v;
+  const clean=secureUrl(v);
+  if(!clean)invalid('Confira o link do site ou rede social (ex: https://instagram.com/suaigreja).');
+  return clean;
+}
+function editSponsor(id){
+  const sp=(STATE.sponsors||[]).find(x=>x.id===id);
+  if(!sp)return;
+  $('admSpName').value=sp.name||'';
+  $('admSpName').dataset.edit=sp.id;
+  $('admSpLogo').value=sp.logo||'';
+  $('admSpUrl').value=sp.url||'';
+  $('spHeading').textContent='Editar Patrocinador / Apoiador';
+  $('saveSpBtn').textContent='Salvar alterações';
+  $('cancelSpBtn').hidden=false;
+  $('adminContentArea').scrollTop=0;
+  $('admSpUrl').focus();
+}
 function admAddSponsor(){
+  const editing=$('admSpName').dataset.edit;
   publish(s=>{
     const name=readField('admSpName');
     if(!name)invalid('Informe o nome do apoiador.');
-    s.sponsors.push({id:newId(),name,logo:optionalUrl('admSpLogo'),url:optionalUrl('admSpUrl')});
-  },'Apoiador publicado.');
+    const item={id:editing||newId(),name,logo:optionalUrl('admSpLogo'),url:normalizeSponsorLink(readField('admSpUrl'))};
+    if(editing)s.sponsors=s.sponsors.map(x=>x.id===editing?item:x);
+    else s.sponsors.push(item);
+  },editing?'Apoiador atualizado!':'Apoiador publicado.');
 }
 function admSaveConfig(){
   publish(s=>{
