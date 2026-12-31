@@ -2647,6 +2647,16 @@ function pularTempoTv(delta){
     tvMessage('Este sinal não permite avançar ou retroceder no momento.');
   }
 }
+function aplicarLegendasTv(targetPlayer=tv.player){
+  if(!targetPlayer)return;
+  try{
+    if(typeof targetPlayer.setCaptions==='function'){targetPlayer.setCaptions(false);return}
+    try{targetPlayer.setOption?.('captions','track',{})}catch{}
+    try{targetPlayer.setOption?.('cc','track',{})}catch{}
+    try{targetPlayer.unloadModule?.('captions')}catch{}
+    try{targetPlayer.unloadModule?.('cc')}catch{}
+  }catch{}
+}
 function getYoutube(){
   if(window.YT?.Player)return Promise.resolve(window.YT);
   if(tv.api)return tv.api;
@@ -2774,6 +2784,7 @@ function playerEvents(run){
       if(run!==tv.run)return;
       clearTimeout(tv.apiTimer);tv.ready=true;tv.unavailable=false;
       if(tv.muted===true)try{ev.target.mute()}catch{}
+      aplicarLegendasTv(ev.target);
       comandosTv();
       const p=planNow();if(!p||p.key!==tv.active?.key){syncSignal();return}
       if(!tv.manualPause){
@@ -2789,7 +2800,7 @@ function playerEvents(run){
         tv.waiting=false;tv.manualPause=false;
         if(!tv.failed.size||tv.failed.size===1&&tv.failed.has(tv.ended))tvMessage('');
         else tvMessage('A fonte anterior terminou ou ficou indisponível. A programação continua.');
-        alignPlayer(true);comandosTv(1);
+        aplicarLegendasTv(ev.target);alignPlayer(true);comandosTv(1);
       }else if(ev.data===2&&tv.ready&&!tv.waiting){
         tv.manualPause=true;comandosTv(2);tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
       }else if(ev.data===0){
@@ -2804,6 +2815,10 @@ function playerEvents(run){
           setTimeout(()=>{if(run===tv.run)syncSignal()},1100);
         }else skipSlot(old.key,'Transmissão encerrada. Consultando o próximo programa.');
       }
+    },
+    onApiChange(ev){
+      if(run!==tv.run)return;
+      aplicarLegendasTv(ev.target);
     },
     onAutoplayBlocked(){
       if(run!==tv.run)return;
@@ -2880,6 +2895,14 @@ async function mountHtml5Player(p,run){
     isMuted:()=>video.muted,
     getVolume:()=>Math.round((video.volume||0)*100),
     setVolume(v){video.volume=Math.max(0,Math.min(1,v/100))},
+    setCaptions(on){
+      try{
+        if(!video.textTracks)return;
+        for(let i=0;i<video.textTracks.length;i++){
+          video.textTracks[i].mode=on?(i===0?'showing':'disabled'):'disabled';
+        }
+      }catch{}
+    },
     destroy(){
       destroyed=true;
       try{hls?.destroy()}catch{}
@@ -2899,6 +2922,7 @@ async function mountHtml5Player(p,run){
     if(destroyed||run!==tv.run)return;
     clearTimeout(tv.apiTimer);tv.ready=true;tv.unavailable=false;
     if(p.duration&&p.offset>1)wrapper.seekTo(p.offset);
+    aplicarLegendasTv(wrapper);
     comandosTv();
     if(!tv.manualPause)wrapper.playVideo();
   };
@@ -2967,7 +2991,7 @@ async function mountPlayer(p){
     iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';
     const u=new URL('https://www.youtube.com/embed/'+(p.vid||'live_stream'));
     if(!p.vid)u.searchParams.set('channel',p.channel);
-    for(const [k,v] of Object.entries({enablejsapi:1,playsinline:1,autoplay:tv.manualPause?0:1,rel:0,controls:0}))u.searchParams.set(k,v);
+    for(const [k,v] of Object.entries({enablejsapi:1,playsinline:1,autoplay:tv.manualPause?0:1,rel:0,controls:0,cc_load_policy:0,iv_load_policy:3}))u.searchParams.set(k,v);
     if(tv.muted===true)u.searchParams.set('autoplay','0');
     if(now.duration)u.searchParams.set('start',Math.floor(now.offset));
     if(location.protocol.startsWith('http'))u.searchParams.set('origin',location.origin);
