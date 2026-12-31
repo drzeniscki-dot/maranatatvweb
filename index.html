@@ -1561,30 +1561,38 @@
       #livePlayerHost.expanded #playerMessage{display:none}
       #livePlayerHost.expanded .tv-controls{padding-block:0}
     }
+    /* GRADIENTE SUAVE CONTÍNUO NO TOPO (ESTILO ORIGINAL MARANATA) */
+    body{
+      background-image:linear-gradient(180deg,#0c1e4a 0px,#0d1b3b 160px,#0b1326 360px,var(--bg) 560px);
+      background-repeat:no-repeat;
+    }
+    [data-theme="light"] body{
+      background-image:linear-gradient(180deg,#122c69 0px,#1e408a 115px,#4f74bf 225px,#c5d5f2 340px,#edf2fa 430px,var(--bg) 520px);
+      background-repeat:no-repeat;
+    }
+
     /* TEMA COMPLETO DE ANO NOVO 2027 (AUTO-DESLIGA APÓS 05/01/2027) */
     body.ny-season{
       background-image:
-        radial-gradient(circle at 15% 8%,rgba(245,197,99,0.13),transparent 36%),
-        radial-gradient(circle at 86% 14%,rgba(253,224,71,0.1),transparent 34%),
-        radial-gradient(circle at 50% 65%,rgba(37,99,235,0.1),transparent 48%),
-        radial-gradient(1.5px 1.5px at 12% 22%,rgba(253,230,138,0.55),transparent),
-        radial-gradient(1.5px 1.5px at 84% 28%,rgba(253,230,138,0.5),transparent),
-        radial-gradient(2px 2px at 42% 16%,rgba(245,197,99,0.45),transparent),
-        radial-gradient(1.5px 1.5px at 72% 48%,rgba(253,230,138,0.35),transparent),
-        radial-gradient(1.5px 1.5px at 24% 62%,rgba(245,197,99,0.35),transparent);
-      background-attachment:fixed;
+        radial-gradient(ellipse 85% 320px at 80% 0%,rgba(245,197,99,0.14),transparent 72%),
+        radial-gradient(ellipse 70% 260px at 15% 4%,rgba(253,224,71,0.08),transparent 70%),
+        linear-gradient(180deg,#0c1f4d 0px,#0e1f44 170px,#0b1429 380px,var(--bg) 600px);
+      background-repeat:no-repeat;
     }
     [data-theme="light"] body.ny-season{
       background-image:
-        radial-gradient(circle at 14% 6%,rgba(245,197,99,0.22),transparent 38%),
-        radial-gradient(circle at 88% 12%,rgba(251,191,36,0.16),transparent 36%),
-        linear-gradient(180deg,#fffdf5 0%,#f8fafc 42%,#fefcf6 100%);
+        radial-gradient(ellipse 85% 260px at 82% 0%,rgba(245,197,99,0.18),transparent 70%),
+        linear-gradient(180deg,#122c69 0px,#1d3f88 115px,#4e72bc 230px,#c4d4f1 345px,#eef3fb 435px,var(--bg) 530px);
+      background-repeat:no-repeat;
     }
-    body.ny-season .topbar{
+    /* Topbar sempre azul-marinho em claro e escuro para manter texto e ícones 100% legíveis */
+    body.ny-season .topbar,
+    [data-theme="light"] body.ny-season .topbar{
       position:sticky;
+      background:linear-gradient(90deg,#0a193b 0%,#122756 52%,#0c1c42 100%);
+      color:#ffffff;
       border-bottom:1px solid rgba(245,197,99,0.42);
-      background:linear-gradient(90deg,rgba(10,19,42,0.96),rgba(19,34,68,0.96),rgba(15,24,46,0.96));
-      box-shadow:0 4px 24px rgba(245,197,99,0.12);
+      box-shadow:0 4px 22px rgba(2,6,23,0.28);
     }
     body.ny-season .topbar::after{
       content:"";
@@ -1593,12 +1601,12 @@
       background:linear-gradient(90deg,transparent 0%,#b45309 18%,#f5c563 50%,#b45309 82%,transparent 100%);
       pointer-events:none;
     }
-    [data-theme="light"] body.ny-season .topbar{
-      background:linear-gradient(90deg,rgba(255,252,242,0.97),rgba(255,249,232,0.97));
-      border-bottom-color:rgba(180,130,30,0.38);
-    }
-    body.ny-season .brand-sub{color:#f5c563 !important}
-    [data-theme="light"] body.ny-season .brand-sub{color:#b45309 !important}
+    body.ny-season .topbar .brand-title,
+    [data-theme="light"] body.ny-season .topbar .brand-title{color:#ffffff !important}
+    body.ny-season .topbar .brand-sub,
+    [data-theme="light"] body.ny-season .topbar .brand-sub{color:#f5c563 !important}
+    body.ny-season .topbar .icon-btn,
+    [data-theme="light"] body.ny-season .topbar .icon-btn{color:#ffffff !important;background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.16)}
     .ny-brand-pill{
       display:none;
       align-items:center;
@@ -1609,44 +1617,33 @@
       font-size:0.68rem;
       font-weight:800;
       letter-spacing:0.6px;
-      background:linear-gradient(135deg,rgba(245,197,99,0.22),rgba(217,119,6,0.25));
-      border:1px solid rgba(245,197,99,0.55);
+      background:linear-gradient(135deg,rgba(245,197,99,0.24),rgba(217,119,6,0.28));
+      border:1px solid rgba(245,197,99,0.58);
       color:#fde68a;
       white-space:nowrap;
     }
     body.ny-season .ny-brand-pill{display:inline-flex}
-    [data-theme="light"] .ny-brand-pill{
-      background:linear-gradient(135deg,#fef3c7,#fde68a);
-      border-color:rgba(180,130,30,0.45);
-      color:#92400e;
-    }
     body.ny-season .card{
-      border-color:rgba(245,197,99,0.26);
-      box-shadow:0 8px 26px rgba(2,6,23,0.24), inset 0 1px 0 rgba(253,230,138,0.14);
+      border-color:rgba(245,197,99,0.24);
+      box-shadow:0 8px 26px rgba(2,6,23,0.22), inset 0 1px 0 rgba(253,230,138,0.12);
     }
     [data-theme="light"] body.ny-season .card{
-      border-color:rgba(180,130,30,0.26);
-      box-shadow:0 6px 20px rgba(180,130,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+      border-color:rgba(180,130,30,0.22);
+      box-shadow:0 6px 20px rgba(15,23,42,0.06);
     }
     body.ny-season .onAir{
-      border-color:rgba(245,197,99,0.42);
-      background:linear-gradient(90deg,rgba(20,36,74,0.92),rgba(38,44,68,0.92));
+      border-color:rgba(245,197,99,0.38);
+      background:linear-gradient(90deg,rgba(16,32,68,0.92),rgba(28,42,74,0.92));
     }
     [data-theme="light"] body.ny-season .onAir{
-      border-color:rgba(180,130,30,0.4);
-      background:linear-gradient(90deg,#fffbeb,#eff6ff);
+      border-color:rgba(180,130,30,0.32);
+      background:rgba(255,255,255,0.92);
     }
     body.ny-season .app-tile .tile-icon{
-      box-shadow:0 6px 18px rgba(245,197,99,0.16), inset 0 0 0 1.2px rgba(253,230,138,0.34);
-    }
-    body.ny-season .section-head h2{
-      color:#fef3c7;
-    }
-    [data-theme="light"] body.ny-season .section-head h2{
-      color:#78350f;
+      box-shadow:0 6px 18px rgba(15,23,42,0.22), inset 0 0 0 1px rgba(253,230,138,0.28);
     }
     body.ny-season .site-footer{
-      border-top:1px solid rgba(245,197,99,0.32);
+      border-top:1px solid rgba(245,197,99,0.3);
     }
     .ny-banner{
       position:relative;
@@ -1654,14 +1651,13 @@
       border-radius:18px;
       padding:22px 20px 20px;
       margin-bottom:16px;
-      border:1.5px solid rgba(245,197,99,0.48);
+      border:1px solid rgba(245,197,99,0.44);
       background:
-        radial-gradient(circle at 88% 18%,rgba(253,224,71,0.28),transparent 42%),
-        radial-gradient(circle at 12% 15%,rgba(245,158,11,0.18),transparent 40%),
-        radial-gradient(circle at 50% 100%,rgba(37,99,235,0.22),transparent 55%),
-        linear-gradient(135deg,#081229 0%,#12234b 52%,#1f2942 100%);
+        radial-gradient(ellipse 70% 80% at 92% 10%,rgba(253,224,71,0.22),transparent 62%),
+        radial-gradient(ellipse 65% 75% at 8% 92%,rgba(59,130,246,0.24),transparent 64%),
+        linear-gradient(135deg,#0a1838 0%,#132a5c 55%,#1b325c 100%);
       color:#f8fafc;
-      box-shadow:0 12px 32px rgba(2,6,23,0.42), inset 0 1px 0 rgba(254,240,138,0.32);
+      box-shadow:0 12px 30px rgba(2,6,23,0.34), inset 0 1px 0 rgba(254,240,138,0.28);
     }
     .ny-banner::before{
       content:"";
@@ -1674,19 +1670,10 @@
         radial-gradient(2px 2px at 90% 62%,#fde68a,transparent),
         radial-gradient(1.5px 1.5px at 34% 78%,#fcd34d,transparent),
         radial-gradient(2px 2px at 54% 16%,#fef9c3,transparent);
-      opacity:0.75;
+      opacity:0.7;
       pointer-events:none;
     }
     .ny-banner[hidden]{display:none}
-    [data-theme="light"] .ny-banner{
-      border-color:rgba(180,130,30,0.45);
-      background:
-        radial-gradient(circle at 88% 18%,rgba(251,191,36,0.32),transparent 45%),
-        radial-gradient(circle at 14% 20%,rgba(245,158,11,0.16),transparent 42%),
-        linear-gradient(135deg,#fffbeb 0%,#fef9e7 52%,#eef4ff 100%);
-      color:#0f172a;
-      box-shadow:0 10px 26px rgba(180,130,30,0.14);
-    }
     .ny-banner-inner{position:relative;z-index:1}
     .ny-top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .ny-kicker{
@@ -1696,14 +1683,13 @@
       padding:4px 10px;
       border-radius:999px;
       background:rgba(245,197,99,0.16);
-      border:1px solid rgba(245,197,99,0.42);
+      border:1px solid rgba(245,197,99,0.44);
       font-size:0.7rem;
       font-weight:800;
       letter-spacing:1px;
       text-transform:uppercase;
       color:#fde68a;
     }
-    [data-theme="light"] .ny-kicker{background:#fef3c7;border-color:rgba(180,130,30,0.38);color:#92400e}
     .ny-year-row{
       display:flex;
       align-items:baseline;
@@ -1722,17 +1708,12 @@
       color:transparent;
       filter:drop-shadow(0 2px 10px rgba(245,197,99,0.28));
     }
-    [data-theme="light"] .ny-year{
-      background:linear-gradient(135deg,#b45309 0%,#d97706 55%,#78350f 100%);
-      -webkit-background-clip:text;
-      background-clip:text;
-      filter:none;
-    }
     .ny-title{
-      font-size:clamp(1.08rem,4vw,1.28rem);
+      font-size:clamp(1.08rem,4vw,1.26rem);
       font-weight:800;
       line-height:1.25;
       letter-spacing:-0.01em;
+      color:#ffffff;
     }
     .ny-verse{
       font-size:0.86rem;
@@ -1741,7 +1722,6 @@
       line-height:1.45;
       font-style:italic;
     }
-    [data-theme="light"] .ny-verse{color:#475569}
     .ny-countdown{
       margin-top:14px;
       display:flex;
@@ -1756,16 +1736,11 @@
       padding:7px 12px;
       border-radius:12px;
       background:rgba(2,6,23,0.42);
-      border:1px solid rgba(245,197,99,0.34);
+      border:1px solid rgba(245,197,99,0.38);
       font-size:0.82rem;
       font-weight:700;
       color:#fef3c7;
       font-variant-numeric:tabular-nums;
-    }
-    [data-theme="light"] .ny-cd-pill{
-      background:rgba(255,255,255,0.85);
-      border-color:rgba(180,130,30,0.34);
-      color:#92400e;
     }
     .ny-close{
       position:absolute;
@@ -1775,16 +1750,15 @@
       width:30px;
       height:30px;
       border-radius:9px;
-      border:1px solid rgba(245,197,99,0.24);
-      background:rgba(2,6,23,0.32);
-      color:rgba(254,243,199,0.8);
+      border:1px solid rgba(245,197,99,0.26);
+      background:rgba(2,6,23,0.34);
+      color:rgba(254,243,199,0.85);
       display:grid;
       place-items:center;
       cursor:pointer;
       font-size:0.95rem;
     }
-    .ny-close:hover{background:rgba(245,197,99,0.2);color:#fff}
-    [data-theme="light"] .ny-close{background:rgba(255,255,255,0.7);color:#78350f;border-color:rgba(180,130,30,0.28)}
+    .ny-close:hover{background:rgba(245,197,99,0.22);color:#fff}
   </style>
 </head>
 <body>
