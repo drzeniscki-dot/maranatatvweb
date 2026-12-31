@@ -1310,6 +1310,13 @@
     #mainPlayerShell:not(.floating){border-radius:14px 14px 0 0;box-shadow:none}
     #mainPlayerShell:not(.floating):has(+ .tv-controls[hidden]){border-radius:14px}
     #ytMount{position:absolute;inset:0}
+    .tv-watermark{position:absolute;top:12px;right:14px;z-index:6;pointer-events:none;user-select:none;opacity:.42;transition:opacity .25s ease}
+    .tv-watermark img{width:54px;height:54px;object-fit:contain;display:block;filter:drop-shadow(0 2px 6px rgba(0,0,0,.55))}
+    #mainPlayerShell:has(#playerIdle:not([hidden])) .tv-watermark{opacity:0}
+    #mainPlayerShell.floating .tv-watermark{top:6px;right:8px;opacity:.38}
+    #mainPlayerShell.floating .tv-watermark img{width:28px;height:28px}
+    #livePlayerHost.expanded .tv-watermark{top:18px;right:22px;opacity:.44}
+    #livePlayerHost.expanded .tv-watermark img{width:64px;height:64px}
     .tv-controls{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 10px;
       border:1px solid var(--border);border-top:0;border-radius:0 0 14px 14px;background:var(--rail-bg);color:var(--rail-fg)}
     .tv-key,.tv-refresh{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;
@@ -1368,15 +1375,18 @@
       @keyframes tv-enter{from{opacity:.2}to{opacity:1}}
     }
     @media(max-width:600px){
+      .tv-watermark{top:8px;right:10px}
+      .tv-watermark img{width:38px;height:38px}
       .tv-key:not(.tv-toggle) span,.tv-refresh span{display:none}
-      .tv-key:not(.tv-toggle){padding:0 10px}
+      .tv-key:not(.tv-toggle){padding:0 7px;min-width:38px}
       .tv-refresh{padding:0}
-      .tv-controls{gap:4px;padding:7px 8px}
-      .tv-key.tv-toggle{min-width:107px;padding:0 10px}
+      .tv-controls{gap:3px;padding:7px 6px}
+      .tv-key.tv-toggle{min-width:96px;padding:0 9px}
     }
-    @media(max-width:350px){
-      .tv-controls{padding-inline:6px;gap:2px}
-      .tv-key.tv-toggle{min-width:94px;padding:0 7px;gap:4px;font-size:.82rem}
+    @media(max-width:360px){
+      .tv-controls{padding-inline:4px;gap:2px}
+      .tv-key:not(.tv-toggle){padding:0 5px;min-width:34px}
+      .tv-key.tv-toggle{min-width:86px;padding:0 7px;gap:4px;font-size:.8rem}
     }
     @media(max-height:300px){
       #livePlayerHost.expanded #playerMessage{display:none}
@@ -1576,12 +1586,21 @@
             <button class="pip-btn" onclick="restaurarDoPip()">Ampliar</button><button class="pip-btn" onclick="pausarSinalAoVivo()">Fechar</button>
           </div>
           <div id="ytMount"></div>
+          <div id="tvWatermark" class="tv-watermark" aria-hidden="true"><img id="tvWatermarkImg" alt="" /></div>
           <div id="playerIdle"><img id="idleLogo" alt="" /><span id="playerIdleText">Buscando programação…</span></div>
         </div>
         <div id="tvControls" class="tv-controls" role="group" aria-label="Controles da TV" hidden>
           <button type="button" class="tv-key tv-toggle" id="tvPlayButton" onclick="alternarReproducao()" aria-label="Assistir agora" title="Assistir agora">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path id="tvPlayGlyph" fill="currentColor" stroke="none" d="M6 4L20 12 6 20Z"/></svg>
             <span id="tvPlayText">Assistir</span>
+          </button>
+          <button type="button" class="tv-key" id="tvRewButton" onclick="pularTempoTv(-15)" aria-label="Retroceder 15 segundos" title="Retroceder 15s">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5A7.5 7.5 0 1 0 12 4.5a7.5 7.5 0 0 0-5.3 2.2L4.5 9"/><path d="M4.5 4.5V9H9"/><text x="12" y="15.4" text-anchor="middle" font-size="7.2" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">15</text></svg>
+            <span>-15s</span>
+          </button>
+          <button type="button" class="tv-key" id="tvFwdButton" onclick="pularTempoTv(15)" aria-label="Avançar 15 segundos" title="Avançar 15s">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 9.5A7.5 7.5 0 1 1 12 4.5a7.5 7.5 0 0 1 5.3 2.2L19.5 9"/><path d="M19.5 4.5V9H15"/><text x="12" y="15.4" text-anchor="middle" font-size="7.2" font-weight="800" fill="currentColor" stroke="none" font-family="system-ui,sans-serif">15</text></svg>
+            <span>+15s</span>
           </button>
           <button type="button" class="tv-key" id="tvAudioButton" onclick="alternarSomTv()" aria-label="Silenciar" title="Silenciar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5.5 9H2.5v6h3L11 20Z"/><path id="tvAudioGlyph" d="M15 9a4.5 4.5 0 0 1 0 6M18 5.5a9 9 0 0 1 0 13"/></svg>
@@ -2440,7 +2459,7 @@ const Grade = (() => {
     }
     /* ==================== LIVE TV & AUTO DJ & PIP ==================== */
 // Reprodução via API oficial do YouTube. O canal continua no relógio da emissora.
-const tv={api:null,player:null,active:null,ready:false,failed:new Set(),timer:0,run:0,lastSeek:0,manualPause:false,waiting:false,apiTimer:0,unavailable:false,bufferSince:0};
+const tv={api:null,player:null,active:null,ready:false,failed:new Set(),timer:0,run:0,lastSeek:0,manualPause:false,manualShift:false,waiting:false,apiTimer:0,unavailable:false,bufferSince:0};
 // O relógio da emissora permanece ativo durante uma pausa.
 const telaTv=()=>document.fullscreenElement||document.webkitFullscreenElement;
 function atualizarTelaTv(){
@@ -2571,6 +2590,9 @@ function comandosTv(state=estadoTv()){
   }
   sound.disabled=!tv.ready;
   play.disabled=!tv.ready&&!tv.unavailable;
+  const rew=$('tvRewButton'),fwd=$('tvFwdButton');
+  if(rew)rew.disabled=!tv.ready;
+  if(fwd)fwd.disabled=!tv.ready;
   let muted=tv.muted===true;
   try{if(tv.ready)muted=tv.player.isMuted()||tv.player.getVolume()===0}catch{}
   const label=muted?'Ativar som':'Silenciar';
@@ -2600,6 +2622,30 @@ function alternarSomTv(){
     const token=tv.run;
     setTimeout(()=>{if(tv.run===token)comandosTv()},180);
   }catch{tvMessage('Não foi possível ajustar o som. Recarregue o sinal.',true)}
+}
+function pularTempoTv(delta){
+  if(!tv.ready||!tv.player||!tv.active)return;
+  barraTv.despertar();
+  try{
+    const cur=tv.player.getCurrentTime();
+    if(!Number.isFinite(cur))return;
+    let target=Math.max(0,cur+delta);
+    const dur=tv.active.duration;
+    if(dur&&target>dur-2)target=Math.max(0,dur-2);
+    tv.manualShift=true;
+    tv.lastSeek=Date.now();
+    tv.player.seekTo(target,true);
+    const p=planNow();
+    if(p&&p.duration&&Math.abs(target-p.offset)<=3){
+      tv.manualShift=false;
+      tvMessage('');
+    }else{
+      tvMessage((delta<0?'Retrocedeu ':'Avançou ')+Math.abs(delta)+'s • Toque em Recarregar sinal para voltar ao horário ao vivo.');
+    }
+    if(p)updatePlayerLabels(p);
+  }catch{
+    tvMessage('Este sinal não permite avançar ou retroceder no momento.');
+  }
 }
 function getYoutube(){
   if(window.YT?.Player)return Promise.resolve(window.YT);
@@ -2639,8 +2685,12 @@ function updatePlayerLabels(p){
   $('liveNowSub').textContent=kind==='live'?(p.source==='hls'?'Transmissão ao vivo • Sinal próprio Maranata TV':'Transmissão ao vivo pelo YouTube'):kind==='grade'?p.day+' • '+p.time+' em Bagé'+(p.host?' • '+p.host:''):kind==='vinheta'?'Vinheta oficial • Maranata TV Web':p?'Programação contínua • Horário de Bagé':'Consulte a grade da emissora.';
   $('progressBox').hidden=!p?.duration;
   if(p?.duration){
-    $('progressTime').textContent=Grade.format(p.offset)+' / '+Grade.format(p.duration);
-    $('progressValue').style.width=Math.min(100,100*p.offset/p.duration)+'%';
+    let cur=p.offset;
+    if(tv.manualShift&&tv.ready&&tv.active?.key===p.key){
+      try{const t=tv.player.getCurrentTime();if(Number.isFinite(t))cur=Math.max(0,Math.min(p.duration,t))}catch{}
+    }
+    $('progressTime').textContent=Grade.format(cur)+' / '+Grade.format(p.duration);
+    $('progressValue').style.width=Math.min(100,100*cur/p.duration)+'%';
   }
   $('tvControls').hidden=!p;
   if(!p&&$('livePlayerHost').classList.contains('expanded'))sairTelaTv();
@@ -2677,7 +2727,7 @@ function releasePlayer(){
 }
 function stopSignal(){
   clearInterval(tv.timer);tv.timer=0;releasePlayer();
-  tv.active=null;tv.manualPause=false;tv.unavailable=false;
+  tv.active=null;tv.manualPause=false;tv.manualShift=false;tv.unavailable=false;
 }
 function pausarSinalAoVivo(){
   if($('livePlayerHost').classList.contains('expanded'))sairTelaTv();
@@ -2705,7 +2755,7 @@ function skipSlot(key,reason){
   tvMessage(reason,true);syncSignal();
 }
 function alignPlayer(force=false){
-  if(!tv.ready||tv.manualPause||tv.waiting||!tv.active?.duration)return;
+  if(!tv.ready||tv.manualPause||tv.manualShift||tv.waiting||!tv.active?.duration)return;
   const p=planNow();
   if(!p||p.key!==tv.active.key)return;
   try{
@@ -2747,7 +2797,10 @@ function playerEvents(run){
         if(old.kind==='live')tv.ended=old.key;
         const next=planNow();
         if(next?.key!==old.key){syncSignal();return}
-        if(old.duration && old.duration-next.offset<=2){
+        if(tv.manualShift){
+          tv.manualShift=false;tvMessage('');
+          try{if(next.duration)tv.player.seekTo(next.offset,true);tv.player.playVideo()}catch{syncSignal()}
+        }else if(old.duration && old.duration-next.offset<=2){
           setTimeout(()=>{if(run===tv.run)syncSignal()},1100);
         }else skipSlot(old.key,'Transmissão encerrada. Consultando o próximo programa.');
       }
@@ -2792,7 +2845,10 @@ async function mountHtml5Player(p,run){
       if(old?.kind==='live')tv.ended=old.key;
       const next=planNow();
       if(next?.key!==old?.key){syncSignal();return}
-      if(old?.duration&&old.duration-next.offset<=2){
+      if(tv.manualShift){
+        tv.manualShift=false;tvMessage('');
+        try{if(next.duration)tv.player.seekTo(next.offset,true);tv.player.playVideo()}catch{syncSignal()}
+      }else if(old?.duration&&old.duration-next.offset<=2){
         setTimeout(()=>{if(run===tv.run)syncSignal()},1100);
       }else skipSlot(old?.key,'Transmissão encerrada. Retomando a programação.');
     }
@@ -2800,7 +2856,17 @@ async function mountHtml5Player(p,run){
   const wrapper={
     getPlayerState:()=>state,
     getCurrentTime:()=>Number.isFinite(video.currentTime)?video.currentTime:0,
-    seekTo(sec){try{if(Number.isFinite(sec)&&(!video.duration||sec<video.duration))video.currentTime=sec}catch{}},
+    seekTo(sec){
+      try{
+        if(!Number.isFinite(sec))return;
+        if(p.source==='hls'&&video.seekable&&video.seekable.length){
+          const minS=video.seekable.start(0),maxS=video.seekable.end(video.seekable.length-1);
+          video.currentTime=Math.max(minS,Math.min(maxS,sec));return;
+        }
+        const maxD=Number.isFinite(video.duration)&&video.duration>0?Math.max(0,video.duration-0.5):sec;
+        video.currentTime=Math.max(0,Math.min(maxD,sec));
+      }catch{}
+    },
     playVideo(){
       const pr=video.play();
       if(pr&&pr.catch)pr.catch(()=>{
@@ -2877,7 +2943,7 @@ async function mountHtml5Player(p,run){
 }
 async function mountPlayer(p){
   releasePlayer();const run=tv.run;
-  tv.unavailable=false;tv.lastSeek=0;
+  tv.unavailable=false;tv.lastSeek=0;tv.manualShift=false;
   showIdle('Carregando sinal…');
   if(tv.manualPause)tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
   else if(!tv.failed.size)tvMessage('');
@@ -2936,7 +3002,7 @@ function syncSignal(){
 }
 function assistirAgora(){
   if(!tv.ready||!tv.active||tv.unavailable){ativarSinalAoVivo();return}
-  tv.waiting=false;tv.manualPause=false;tvMessage('');
+  tv.waiting=false;tv.manualPause=false;tv.manualShift=false;tvMessage('');
   try{
     const p=planNow();if(!p||p.key!==tv.active.key){syncSignal();return}
     if(p.duration)tv.player.seekTo(p.offset,true);
@@ -3078,7 +3144,7 @@ function previewDuration(which){
     }
     function renderizarLogos() {
       const tvSrc = getTvLogoSrc();
-      ["headerLogoImg", "footerLogoImg", "drawerLogoImg", "adminLogoImg", "idleLogo"].forEach(id=>aplicarMarcaTv($(id),tvSrc));
+      ["headerLogoImg", "footerLogoImg", "drawerLogoImg", "adminLogoImg", "idleLogo", "tvWatermarkImg"].forEach(id=>aplicarMarcaTv($(id),tvSrc));
     }
     function renderizarBanners() {
       const wrap = document.getElementById("homeBannerWrap");
