@@ -1561,17 +1561,124 @@
       #livePlayerHost.expanded #playerMessage{display:none}
       #livePlayerHost.expanded .tv-controls{padding-block:0}
     }
-    /* GRADIENTE SUAVE CONTÍNUO NO TOPO (ESTILO ORIGINAL MARANATA) */
+    /* GRADIENTE SUAVE CONTÍNUO NO TOPO E TOPBAR HARMONIZADA (ESCURO E CLARO) */
     body{
-      background-image:linear-gradient(180deg,#0c1e4a 0px,#0d1b3b 170px,#0b1326 380px,var(--bg) 600px);
+      background-image:linear-gradient(180deg,#0c1836 0px,#091226 240px,var(--bg) 520px);
       background-repeat:no-repeat;
     }
     [data-theme="light"] body{
-      background-image:linear-gradient(180deg,#122c69 0px,#1e408a 115px,#4f74bf 225px,#c5d5f2 340px,#edf2fa 430px,var(--bg) 520px);
+      background-image:linear-gradient(180deg,#edf2fb 0px,#f5f8fd 240px,var(--bg) 480px);
       background-repeat:no-repeat;
     }
+    .topbar{
+      background:rgba(10,21,46,0.92);
+      -webkit-backdrop-filter:blur(12px);
+      backdrop-filter:blur(12px);
+      border-bottom:1px solid rgba(255,255,255,0.08);
+      box-shadow:0 4px 20px rgba(2,6,23,0.22);
+    }
+    [data-theme="light"] .topbar{
+      background:rgba(255,253,249,0.92);
+      color:#0f172a;
+      border-bottom:1px solid rgba(15,23,42,0.08);
+      box-shadow:0 4px 18px rgba(15,23,42,0.06);
+    }
+    [data-theme="light"] .topbar .brand-title{color:#0f172a !important}
+    [data-theme="light"] .topbar .brand-sub{color:#1d4ed8 !important}
+    [data-theme="light"] .topbar .icon-btn{
+      color:#0f172a !important;
+      background:rgba(15,23,42,0.06) !important;
+      border:1px solid rgba(15,23,42,0.12) !important;
+    }
+    [data-theme="light"] .topbar .icon-btn:hover{background:rgba(15,23,42,0.11) !important}
 
-    /* CARD MARANATA TV WEB — HARMONIZADO COM BARRA ANIMADA + LOGO ANIMADO */
+    /* MENU LATERAL (DRAWER) MODERNIZADO */
+    .drawer{
+      border-radius:22px 0 0 22px;
+      background:linear-gradient(180deg,#0c1733 0%,#081022 100%);
+      border-left:1px solid rgba(148,163,184,0.18);
+      box-shadow:-12px 0 38px rgba(2,6,23,0.55);
+    }
+    [data-theme="light"] .drawer{
+      background:linear-gradient(180deg,#fffdf8 0%,#f8fafc 100%);
+      color:#0f172a;
+      border-left:1px solid rgba(15,23,42,0.1);
+      box-shadow:-12px 0 34px rgba(15,23,42,0.14);
+    }
+    .drawer-head{
+      padding:16px 18px;
+      border-bottom:1px solid rgba(148,163,184,0.16);
+    }
+    [data-theme="light"] .drawer-head{border-bottom-color:rgba(15,23,42,0.08)}
+    [data-theme="light"] .drawer-head .icon-btn{
+      color:#0f172a !important;
+      background:rgba(15,23,42,0.06) !important;
+      border:1px solid rgba(15,23,42,0.12) !important;
+    }
+    .drawer-nav{
+      padding:12px;
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+    }
+    .drawer-item{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      width:100%;
+      padding:11px 13px;
+      border-radius:12px;
+      border:1px solid transparent;
+      background:transparent;
+      color:#e2e8f0;
+      font-size:0.92rem;
+      font-weight:600;
+      text-align:left;
+      cursor:pointer;
+      transition:background 0.16s,border-color 0.16s,color 0.16s;
+    }
+    .drawer-item:hover{
+      background:rgba(59,130,246,0.14);
+      border-color:rgba(96,165,250,0.22);
+      color:#ffffff;
+    }
+    .drawer-item svg{
+      width:19px;
+      height:19px;
+      flex:none;
+      color:#93c5fd;
+      stroke:currentColor;
+      fill:none;
+      stroke-width:1.9;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+    }
+    .drawer-item.drawer-pix svg{color:#f87171}
+    [data-theme="light"] .drawer-item{color:#1e293b}
+    [data-theme="light"] .drawer-item svg{color:#2563eb}
+    [data-theme="light"] .drawer-item.drawer-pix svg{color:#dc2626}
+    [data-theme="light"] .drawer-item:hover{
+      background:rgba(37,99,235,0.08);
+      border-color:rgba(37,99,235,0.16);
+      color:#0f172a;
+    }
+    .drawer-foot{
+      padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+      border-top:1px solid rgba(148,163,184,0.16);
+    }
+    [data-theme="light"] .drawer-foot{border-top-color:rgba(15,23,42,0.08)}
+    .drawer-foot .btn-primary{
+      background:linear-gradient(135deg,#2563eb,#1d4ed8);
+      color:#ffffff !important;
+      border-radius:12px;
+      padding:12px 14px;
+      font-weight:700;
+      box-shadow:0 6px 18px rgba(37,99,235,0.28);
+    }
+    .drawer-foot .btn-primary svg{stroke:#ffffff !important}
+
+    /* CARD MARANATA TV WEB — HARMONIZADO, SEM QUADRADO NO LOGO, COM BARRA E LOGO ANIMADOS */
+    .banner-wrap{border:0 !important;background:transparent !important;box-shadow:none !important}
     .banner-fallback.intro{
       position:relative;
       isolation:isolate;
@@ -1580,108 +1687,116 @@
       border-radius:16px;
       border:1px solid rgba(147,197,253,0.22);
       background:
-        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(59,130,246,0.26),transparent 66%),
+        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(59,130,246,0.24),transparent 66%),
         linear-gradient(125deg,#0a1836 0%,#122859 56%,#163470 100%);
-      box-shadow:0 10px 28px rgba(2,6,23,0.3);
+      box-shadow:0 10px 28px rgba(2,6,23,0.28);
     }
-    /* Remove faixas diagonais duras antigas e aplica barra animada + brilho suave */
     .banner-fallback.intro::before{
       content:"";
       position:absolute;
-      left:0;right:0;bottom:0;top:auto;
-      width:100%;height:4px;
-      transform:none;
+      left:0;right:auto;bottom:0;top:auto;
+      width:200%;height:4px;
+      transform:translate3d(0,0,0);
+      will-change:transform;
       z-index:2;
       border:0;
-      box-shadow:0 0 14px rgba(59,130,246,0.55);
-      background:linear-gradient(90deg,#1d4ed8,#38bdf8,#93c5fd,#f5c563,#38bdf8,#1d4ed8);
-      background-size:240% 100%;
+      box-shadow:0 0 12px rgba(59,130,246,0.48);
+      background:linear-gradient(90deg,#1d4ed8 0%,#38bdf8 12.5%,#93c5fd 25%,#f5c563 37.5%,#1d4ed8 50%,#38bdf8 62.5%,#93c5fd 75%,#f5c563 87.5%,#1d4ed8 100%);
+      background-size:100% 100%;
       animation:maranataBarFlow 4.5s linear infinite;
     }
     .banner-fallback.intro::after{
       content:"";
       position:absolute;
-      top:-20%;left:-60%;right:auto;bottom:auto;
+      top:-20%;left:0;right:auto;bottom:auto;
       width:46%;height:140%;
-      transform:skewX(-22deg);
+      transform:translate3d(-160%,0,0) skewX(-22deg);
+      will-change:transform,opacity;
       z-index:1;
-      opacity:1;
+      opacity:0;
       border:0;
       box-shadow:none;
       background:linear-gradient(90deg,transparent,rgba(255,255,255,0.09),transparent);
       pointer-events:none;
-      animation:maranataSheen 6s ease-in-out infinite;
+      animation:maranataSheen 7s linear infinite;
     }
-    .banner-fallback.intro .hero-logo{
+    /* Remove clip-path e halo exagerado para nunca aparecer caixa quadrada ao redor do logo */
+    .banner-fallback.intro .hero-logo,
+    .banner-fallback.intro .hero-logo.marca-original{
       z-index:2;
-      animation:maranataLogoFloat 4.2s ease-in-out infinite;
-      filter:drop-shadow(0 6px 14px rgba(2,6,23,0.45)) drop-shadow(0 0 14px rgba(56,189,248,0.28));
+      clip-path:none !important;
+      background:transparent !important;
+      will-change:transform;
+      filter:drop-shadow(0 5px 8px rgba(2,6,23,0.34)) !important;
+      animation:maranataLogoFloat 4.6s cubic-bezier(0.37,0,0.63,1) infinite;
     }
     .banner-fallback.intro .hero-logo.marca-original{
-      animation:maranataLogoFloatOrig 4.2s ease-in-out infinite;
-      filter:drop-shadow(0 6px 14px rgba(2,6,23,0.45)) drop-shadow(0 0 14px rgba(56,189,248,0.28));
+      animation:maranataLogoFloatOrig 4.6s cubic-bezier(0.37,0,0.63,1) infinite;
     }
     .banner-fallback.intro h3{color:#ffffff;position:relative;z-index:2}
     .banner-fallback.intro p{color:#dbeafe;position:relative;z-index:2}
     .banner-fallback.intro .banner-tag{position:relative;z-index:2;background:rgba(7,20,52,0.62);border:1px solid rgba(147,197,253,0.25);color:#f5cc6a}
 
     @keyframes maranataBarFlow{
-      0%{background-position:0% 50%}
-      100%{background-position:240% 50%}
+      0%{transform:translate3d(0,0,0)}
+      100%{transform:translate3d(-50%,0,0)}
     }
     @keyframes maranataSheen{
-      0%,55%{left:-65%}
-      100%{left:135%}
+      0%,48%{transform:translate3d(-160%,0,0) skewX(-22deg);opacity:0}
+      56%{opacity:1}
+      90%{opacity:1}
+      100%{transform:translate3d(280%,0,0) skewX(-22deg);opacity:0}
     }
     @keyframes maranataLogoFloat{
-      0%,100%{transform:translateY(0) scale(1)}
-      50%{transform:translateY(-4px) scale(1.04)}
+      0%,100%{transform:translate3d(0,0,0) scale(1)}
+      50%{transform:translate3d(0,-4px,0) scale(1.03)}
     }
     @keyframes maranataLogoFloatOrig{
-      0%,100%{transform:translateY(0) scale(1.22)}
-      50%{transform:translateY(-4px) scale(1.27)}
+      0%,100%{transform:translate3d(0,0,0) scale(1.16)}
+      50%{transform:translate3d(0,-4px,0) scale(1.2)}
     }
 
     /* TEMA COMPLETO DE ANO NOVO 2027 (AUTO-DESLIGA APÓS 05/01/2027) */
     body.ny-season{
       background-image:
-        radial-gradient(ellipse 85% 320px at 82% 0%,rgba(245,197,99,0.16),transparent 72%),
-        radial-gradient(ellipse 70% 260px at 14% 4%,rgba(253,224,71,0.1),transparent 70%),
-        radial-gradient(1.5px 1.5px at 12% 22%,rgba(253,230,138,0.55),transparent),
-        radial-gradient(1.5px 1.5px at 84% 28%,rgba(253,230,138,0.5),transparent),
-        radial-gradient(2px 2px at 42% 16%,rgba(245,197,99,0.45),transparent),
-        linear-gradient(180deg,#0c1f4d 0px,#0e1f44 170px,#0b1429 380px,var(--bg) 600px);
+        radial-gradient(ellipse 90% 340px at 80% 0%,rgba(245,197,99,0.14),transparent 72%),
+        radial-gradient(ellipse 75% 280px at 15% 4%,rgba(253,224,71,0.08),transparent 70%),
+        linear-gradient(180deg,#0b1734 0px,#0a1329 220px,var(--bg) 520px);
       background-repeat:no-repeat;
     }
     [data-theme="light"] body.ny-season{
       background-image:
-        radial-gradient(ellipse 85% 280px at 84% 0%,rgba(245,197,99,0.28),transparent 70%),
-        radial-gradient(ellipse 70% 240px at 12% 4%,rgba(251,191,36,0.16),transparent 68%),
-        linear-gradient(180deg,#122c69 0px,#23468f 95px,#7d9bd6 195px,#f7efe0 315px,#fffdf6 430px,var(--bg) 540px);
+        radial-gradient(ellipse 90% 300px at 82% 0%,rgba(245,197,99,0.22),transparent 70%),
+        linear-gradient(180deg,#f6eedc 0px,#faf6ec 210px,#f8fafc 440px,var(--bg) 580px);
       background-repeat:no-repeat;
     }
-    /* Topbar sempre azul-marinho em claro e escuro para manter texto e ícones 100% legíveis */
-    body.ny-season .topbar,
-    [data-theme="light"] body.ny-season .topbar{
+    body.ny-season .topbar{
       position:sticky;
-      background:linear-gradient(90deg,#0a193b 0%,#122756 52%,#0c1c42 100%);
-      color:#ffffff;
-      border-bottom:1px solid rgba(245,197,99,0.46);
-      box-shadow:0 4px 22px rgba(2,6,23,0.28);
+      background:rgba(10,21,46,0.92);
+      border-bottom:1px solid rgba(245,197,99,0.36);
+      box-shadow:0 4px 22px rgba(2,6,23,0.26);
     }
     body.ny-season .topbar::after{
       content:"";
       position:absolute;
       left:0;right:0;bottom:-1px;height:2px;
-      background:linear-gradient(90deg,transparent 0%,#b45309 18%,#f5c563 50%,#b45309 82%,transparent 100%);
+      background:linear-gradient(90deg,transparent 0%,#b45309 20%,#f5c563 50%,#b45309 80%,transparent 100%);
       pointer-events:none;
     }
-    body.ny-season .topbar .brand-title,
-    [data-theme="light"] body.ny-season .topbar .brand-title{color:#ffffff !important}
-    body.ny-season .topbar .brand-sub,
-    [data-theme="light"] body.ny-season .topbar .brand-sub{color:#f5c563 !important}
-    body.ny-season .topbar .icon-btn,
-    [data-theme="light"] body.ny-season .topbar .icon-btn{color:#ffffff !important;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2)}
+    body.ny-season .topbar .brand-sub{color:#f5c563 !important}
+    [data-theme="light"] body.ny-season .topbar{
+      background:rgba(255,252,244,0.94);
+      color:#0f172a;
+      border-bottom:1px solid rgba(180,130,30,0.28);
+      box-shadow:0 4px 18px rgba(180,130,30,0.08);
+    }
+    [data-theme="light"] body.ny-season .topbar .brand-title{color:#0f172a !important}
+    [data-theme="light"] body.ny-season .topbar .brand-sub{color:#b45309 !important}
+    [data-theme="light"] body.ny-season .topbar .icon-btn{
+      color:#1e293b !important;
+      background:rgba(180,130,30,0.1) !important;
+      border:1px solid rgba(180,130,30,0.22) !important;
+    }
     .ny-brand-pill{
       display:none;
       align-items:center;
@@ -1698,30 +1813,37 @@
       white-space:nowrap;
     }
     body.ny-season .ny-brand-pill{display:inline-flex}
+    [data-theme="light"] body.ny-season .ny-brand-pill{
+      background:linear-gradient(135deg,#fef3c7,#fde68a);
+      border-color:rgba(180,130,30,0.45);
+      color:#92400e;
+    }
+    body.ny-season .drawer{border-left-color:rgba(245,197,99,0.3)}
+    body.ny-season .drawer-item svg{color:#f5c563}
+    [data-theme="light"] body.ny-season .drawer-item svg{color:#b45309}
+    body.ny-season .drawer-item.drawer-pix svg{color:#f87171}
+    [data-theme="light"] body.ny-season .drawer-item.drawer-pix svg{color:#dc2626}
+
     /* Card Maranata TV Web harmonizado com Ano Novo (escuro e claro) */
     body.ny-season .banner-fallback.intro{
-      border-color:rgba(245,197,99,0.42);
+      border-color:rgba(245,197,99,0.38);
       background:
-        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(245,197,99,0.22),transparent 66%),
-        radial-gradient(ellipse 60% 70% at 15% 15%,rgba(59,130,246,0.18),transparent 64%),
+        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(245,197,99,0.18),transparent 66%),
+        radial-gradient(ellipse 60% 70% at 15% 15%,rgba(59,130,246,0.16),transparent 64%),
         linear-gradient(125deg,#09152f 0%,#13254c 56%,#212c46 100%);
-      box-shadow:0 12px 30px rgba(2,6,23,0.36), inset 0 1px 0 rgba(254,240,138,0.22);
+      box-shadow:0 12px 30px rgba(2,6,23,0.34), inset 0 1px 0 rgba(254,240,138,0.2);
     }
     body.ny-season .banner-fallback.intro::before{
-      background:linear-gradient(90deg,#92400e,#f5c563,#fef08a,#d97706,#f5c563,#92400e);
-      background-size:240% 100%;
-      box-shadow:0 0 14px rgba(245,197,99,0.55);
-    }
-    body.ny-season .banner-fallback.intro .hero-logo,
-    body.ny-season .banner-fallback.intro .hero-logo.marca-original{
-      filter:drop-shadow(0 6px 14px rgba(2,6,23,0.45)) drop-shadow(0 0 16px rgba(245,197,99,0.36));
+      background:linear-gradient(90deg,#92400e 0%,#f5c563 12.5%,#fef08a 25%,#d97706 37.5%,#92400e 50%,#f5c563 62.5%,#fef08a 75%,#d97706 87.5%,#92400e 100%);
+      background-size:100% 100%;
+      box-shadow:0 0 12px rgba(245,197,99,0.45);
     }
     [data-theme="light"] body.ny-season .banner-fallback.intro{
-      border-color:rgba(180,130,30,0.42);
+      border-color:rgba(180,130,30,0.35);
       background:
-        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(251,191,36,0.28),transparent 66%),
-        linear-gradient(125deg,#fffdf7 0%,#f5f8ff 56%,#fef3d4 100%);
-      box-shadow:0 10px 24px rgba(180,130,30,0.12);
+        radial-gradient(ellipse 65% 85% at 84% 50%,rgba(251,191,36,0.22),transparent 66%),
+        linear-gradient(125deg,#fffdf8 0%,#faf7ef 56%,#fef3d6 100%);
+      box-shadow:0 8px 22px rgba(180,130,30,0.1);
     }
     [data-theme="light"] body.ny-season .banner-fallback.intro h3{color:#0f172a}
     [data-theme="light"] body.ny-season .banner-fallback.intro p{color:#475569}
@@ -1731,27 +1853,27 @@
       color:#92400e;
     }
     body.ny-season .card{
-      border-color:rgba(245,197,99,0.28);
+      border-color:rgba(245,197,99,0.26);
       box-shadow:0 8px 26px rgba(2,6,23,0.24), inset 0 1px 0 rgba(253,230,138,0.14);
     }
     [data-theme="light"] body.ny-season .card{
-      border-color:rgba(180,130,30,0.28);
-      box-shadow:0 6px 20px rgba(180,130,30,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+      border-color:rgba(180,130,30,0.24);
+      box-shadow:0 6px 20px rgba(180,130,30,0.07), inset 0 1px 0 rgba(255,255,255,0.9);
     }
     body.ny-season .onAir{
-      border-color:rgba(245,197,99,0.42);
+      border-color:rgba(245,197,99,0.4);
       background:linear-gradient(90deg,rgba(16,32,68,0.92),rgba(34,42,68,0.92));
     }
     [data-theme="light"] body.ny-season .onAir{
-      border-color:rgba(180,130,30,0.38);
-      background:linear-gradient(90deg,#fffbeb,#f3f7ff);
+      border-color:rgba(180,130,30,0.32);
+      background:linear-gradient(90deg,#fffdf6,#f6f9ff);
     }
     body.ny-season .app-tile .tile-icon{
-      box-shadow:0 6px 18px rgba(245,197,99,0.18), inset 0 0 0 1.2px rgba(253,230,138,0.35);
+      box-shadow:0 6px 18px rgba(245,197,99,0.16), inset 0 0 0 1px rgba(253,230,138,0.32);
     }
     body.ny-season .section-head h2{color:#fef3c7}
     [data-theme="light"] body.ny-season .section-head h2{color:#78350f}
-    body.ny-season .site-footer{border-top:1px solid rgba(245,197,99,0.34)}
+    body.ny-season .site-footer{border-top:1px solid rgba(245,197,99,0.32)}
 
     /* Banner de Ano Novo 2027 (escuro meia-noite e claro champanhe/marfim) */
     .ny-banner{
@@ -1760,14 +1882,14 @@
       border-radius:18px;
       padding:22px 20px 20px;
       margin-bottom:16px;
-      border:1.5px solid rgba(245,197,99,0.48);
+      border:1.5px solid rgba(245,197,99,0.45);
       background:
-        radial-gradient(circle at 88% 18%,rgba(253,224,71,0.28),transparent 42%),
-        radial-gradient(circle at 12% 15%,rgba(245,158,11,0.18),transparent 40%),
-        radial-gradient(circle at 50% 100%,rgba(37,99,235,0.22),transparent 55%),
+        radial-gradient(circle at 88% 18%,rgba(253,224,71,0.24),transparent 42%),
+        radial-gradient(circle at 12% 15%,rgba(245,158,11,0.16),transparent 40%),
+        radial-gradient(circle at 50% 100%,rgba(37,99,235,0.2),transparent 55%),
         linear-gradient(135deg,#081229 0%,#12234b 52%,#1f2942 100%);
       color:#f8fafc;
-      box-shadow:0 12px 32px rgba(2,6,23,0.42), inset 0 1px 0 rgba(254,240,138,0.32);
+      box-shadow:0 12px 32px rgba(2,6,23,0.4), inset 0 1px 0 rgba(254,240,138,0.3);
     }
     .ny-banner::before{
       content:"";
@@ -1780,18 +1902,18 @@
         radial-gradient(2px 2px at 90% 62%,#fde68a,transparent),
         radial-gradient(1.5px 1.5px at 34% 78%,#fcd34d,transparent),
         radial-gradient(2px 2px at 54% 16%,#fef9c3,transparent);
-      opacity:0.75;
+      opacity:0.7;
       pointer-events:none;
     }
     .ny-banner[hidden]{display:none}
     [data-theme="light"] .ny-banner{
-      border-color:rgba(180,130,30,0.45);
+      border-color:rgba(180,130,30,0.38);
       background:
-        radial-gradient(circle at 88% 18%,rgba(251,191,36,0.34),transparent 46%),
-        radial-gradient(circle at 14% 20%,rgba(245,158,11,0.16),transparent 42%),
-        linear-gradient(135deg,#fffbeb 0%,#fef9e7 52%,#eef4ff 100%);
+        radial-gradient(circle at 88% 18%,rgba(251,191,36,0.28),transparent 46%),
+        radial-gradient(circle at 14% 20%,rgba(245,158,11,0.12),transparent 42%),
+        linear-gradient(135deg,#fffdf6 0%,#fef9e7 54%,#f5f8ff 100%);
       color:#0f172a;
-      box-shadow:0 10px 26px rgba(180,130,30,0.14);
+      box-shadow:0 10px 24px rgba(180,130,30,0.11);
     }
     .ny-banner-inner{position:relative;z-index:1}
     .ny-top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -1809,7 +1931,7 @@
       text-transform:uppercase;
       color:#fde68a;
     }
-    [data-theme="light"] .ny-kicker{background:#fef3c7;border-color:rgba(180,130,30,0.4);color:#92400e}
+    [data-theme="light"] .ny-kicker{background:#fef3c7;border-color:rgba(180,130,30,0.38);color:#92400e}
     .ny-year-row{
       display:flex;
       align-items:baseline;
@@ -1890,7 +2012,7 @@
       font-size:0.95rem;
     }
     .ny-close:hover{background:rgba(245,197,99,0.22);color:#fff}
-    [data-theme="light"] .ny-close{background:rgba(255,255,255,0.75);color:#78350f;border-color:rgba(180,130,30,0.3)}
+    [data-theme="light"] .ny-close{background:rgba(255,255,255,0.8);color:#78350f;border-color:rgba(180,130,30,0.28)}
   </style>
 </head>
 <body>
@@ -2342,19 +2464,19 @@
       <button class="icon-btn" onclick="fecharDrawer()" style="width:34px;height:34px;">✕</button>
     </div>
     <div class="drawer-nav">
-      <button class="drawer-item" onclick="navegarMenu('home')">🏠 Início</button>
-      <button class="drawer-item" onclick="navegarMenu('live')">📺 Assistir TV</button>
-      <button class="drawer-item" onclick="navegarMenu('radio')">📻 Rádio Web</button>
-      <button class="drawer-item" onclick="navegarMenu('reportagem')">📹 Reportagens</button>
-      <button class="drawer-item" onclick="navegarMenu('filme')">🎬 Filmes</button>
-      <button class="drawer-item" onclick="navegarMenu('serie')">📺 Séries</button>
-      <button class="drawer-item" onclick="navegarMenu('desenho')">🎨 Desenhos</button>
-      <button class="drawer-item" onclick="navegarMenu('podcast')">🎙️ Podcasts</button>
-      <button class="drawer-item" onclick="navegarMenu('playlist')">📑 Playlists</button>
-      <button class="drawer-item" onclick="navegarMenu('news')">📰 Notícias</button>
-      <button class="drawer-item" onclick="navegarMenu('devotional')">📖 Devocional</button>
-      <button class="drawer-item" onclick="navegarMenu('schedule')">📅 Grade</button>
-      <button class="drawer-item" onclick="fecharDrawer();irParaPix();">❤️ Apoie via Pix</button>
+      <button class="drawer-item" onclick="navegarMenu('home')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg><span>Início</span></button>
+      <button class="drawer-item" onclick="navegarMenu('live')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg><span>Assistir TV</span></button>
+      <button class="drawer-item" onclick="navegarMenu('radio')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1a10 10 0 0 1 0-14.2M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M19.1 4.9a10 10 0 0 1 0 14.2"/><circle cx="12" cy="12" r="2"/></svg><span>Rádio Web</span></button>
+      <button class="drawer-item" onclick="navegarMenu('reportagem')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3z"/></svg><span>Reportagens</span></button>
+      <button class="drawer-item" onclick="navegarMenu('filme')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M7 3v18M17 3v18M2 9h5M17 9h5M2 15h5M17 15h5"/></svg><span>Filmes</span></button>
+      <button class="drawer-item" onclick="navegarMenu('serie')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Séries</span></button>
+      <button class="drawer-item" onclick="navegarMenu('desenho')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg><span>Desenhos</span></button>
+      <button class="drawer-item" onclick="navegarMenu('podcast')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg><span>Podcasts</span></button>
+      <button class="drawer-item" onclick="navegarMenu('playlist')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h10M18 14l4 2.5L18 19v-5Z"/></svg><span>Playlists</span></button>
+      <button class="drawer-item" onclick="navegarMenu('news')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V4Z"/><path d="M18 8h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2M8 9h6M8 13h6M8 17h4"/></svg><span>Notícias</span></button>
+      <button class="drawer-item" onclick="navegarMenu('devotional')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5a2 2 0 0 1 2-2h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 5a2 2 0 0 0-2-2h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h9Z"/></svg><span>Devocional</span></button>
+      <button class="drawer-item" onclick="navegarMenu('schedule')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Grade</span></button>
+      <button class="drawer-item drawer-pix" onclick="fecharDrawer();irParaPix();"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg><span>Apoie via Pix</span></button>
     </div>
     <div class="drawer-foot" id="drawerAuthArea"></div>
   </aside>
