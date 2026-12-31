@@ -1850,6 +1850,7 @@
         <button class="admin-nav-btn" data-tab="transmissao" onclick="abrirAbaAdmin('transmissao')">📡 Transmissão</button>
         <button class="admin-nav-btn" data-tab="autodj" onclick="abrirAbaAdmin('autodj')">🎧 Auto DJ</button>
         <button class="admin-nav-btn" data-tab="vinhetas" onclick="abrirAbaAdmin('vinhetas')">✨ Vinhetas</button>
+        <button class="admin-nav-btn" data-tab="biblioteca" onclick="abrirAbaAdmin('biblioteca')">☁️ Biblioteca R2</button>
         <button class="admin-nav-btn" data-tab="anuncios" onclick="abrirAbaAdmin('anuncios')">🖼️ Anúncios</button>
         <button class="admin-nav-btn" data-tab="programacao" onclick="abrirAbaAdmin('programacao')">📅 Programação</button>
         <button class="admin-nav-btn" data-tab="patrocinadores" onclick="abrirAbaAdmin('patrocinadores')">❤️ Patrocinadores</button>
@@ -2179,6 +2180,7 @@ const Grade = (() => {
       transmissao: { title: "Transmissão", sub: "Configure o sinal Ao Vivo (OBS / HLS ou YouTube) e a Rádio Web" },
       autodj: { title: "Auto DJ 24h", sub: "Lista de vídeos em loop (YouTube ou MP4/HLS) quando não estiver ao vivo" },
       vinhetas: { title: "Vinhetas da Emissora", sub: "Vídeos curtos (MP4 sem logo) inseridos automaticamente no Auto DJ" },
+      biblioteca: { title: "Biblioteca R2 (Trava 9 GB)", sub: "Veja o espaço usado e apague programas antigos para manter o plano 100% gratuito" },
       anuncios: { title: "Anúncios", sub: "Banners rotativos exibidos no topo da página inicial" },
       programacao: { title: "Programação", sub: "Horários e programas por dia da semana" },
       patrocinadores: { title: "Patrocinadores", sub: "Igrejas, empresas e apoiadores da missão" },
@@ -3775,6 +3777,7 @@ async function fazerLogout(){
       }
       else if(tab==="autodj"){ area.innerHTML=formDJ(); }
       else if(tab==="vinhetas"){ area.innerHTML=formVinhetas(); }
+      else if(tab==="biblioteca"){ area.innerHTML=formBibliotecaR2(); carregarBibliotecaR2(); }
       else if (tab === "anuncios") {
         const list = STATE.banners || [];
         area.innerHTML = '<div class="admin-section">'
@@ -3950,6 +3953,82 @@ function readLocalVideoDuration(file){
     v.src=objUrl;
   });
 }
+function fmtTamanhoMidia(bytes){
+  const b=Number(bytes)||0;
+  if(b>=1e9)return (b/1e9).toFixed(2).replace('.',',')+' GB';
+  if(b>=1e6)return (b/1e6).toFixed(1).replace('.',',')+' MB';
+  return Math.max(1,Math.round(b/1024))+' KB';
+}
+async function getAdminJwt(){
+  if(!supabaseClient)return '';
+  const {data}=await supabaseClient.auth.getSession();
+  return data?.session?.access_token||'';
+}
+async function uploadViaR2(file,folder,onProgress){
+  const token=await getAdminJwt();
+  if(!token)throw Error('Sessão expirada. Saia e entre novamente no Painel Admin.');
+  const authH={Authorization:'Bearer '+token};
+  const startRes=await fetch('/api/r2/upload-start',{
+    method:'POST',
+    headers:{...authH,'Content-Type':'application/json'},
+    body:JSON.stringify({filename:file.name,contentType:file.type||'video/mp4',size:file.size,folder})
+  });
+  if(startRes.status===404||startRes.status===503){
+    const err=new Error('R2_UNAVAILABLE');err.code='R2_UNAVAILABLE';throw err;
+  }
+  const startData=await startRes.json().catch(()=>({}));
+  if(!startRes.ok){
+    const err=new Error(startData.error||'Falha ao iniciar envio no R2.');
+    err.code=startData.code||'';
+    throw err;
+  }
+  if(startData.mode==='single'){
+    onProgress(15);
+    const putRes=await fetch('/api/r2/upload-single?key='+encodeURIComponent(startData.key)+'&name='+encodeURIComponent(file.name),{
+      method:'PUT',
+      headers:{...authH,'Content-Type':file.type||'video/mp4'},
+      body:file
+    });
+    const putData=await putRes.json().catch(()=>({}));
+    if(!putRes.ok)throw Error(putData.error||'Erro ao gravar vídeo no R2.');
+    onProgress(100);
+    return putData.url||startData.url;
+  }
+  const CHUNK=10*1024*1024;
+  const totalParts=Math.ceil(file.size/CHUNK);
+  const parts=[];
+  try{
+    for(let i=0;i<totalParts;i++){
+      const start=i*CHUNK,end=Math.min(file.size,start+CHUNK);
+      const blob=file.slice(start,end);
+      const partRes=await fetch('/api/r2/upload-part?key='+encodeURIComponent(startData.key)+'&uploadId='+encodeURIComponent(startData.uploadId)+'&partNumber='+(i+1),{
+        method:'PUT',
+        headers:{...authH,'Content-Type':'application/octet-stream'},
+        body:blob
+      });
+      const partData=await partRes.json().catch(()=>({}));
+      if(!partRes.ok)throw Error(partData.error||'Erro ao enviar parte '+(i+1)+' de '+totalParts+'.');
+      parts.push({partNumber:partData.partNumber,etag:partData.etag});
+      onProgress(Math.min(99,Math.round(((i+1)/totalParts)*100)));
+    }
+    const compRes=await fetch('/api/r2/upload-complete',{
+      method:'POST',
+      headers:{...authH,'Content-Type':'application/json'},
+      body:JSON.stringify({key:startData.key,uploadId:startData.uploadId,parts})
+    });
+    const compData=await compRes.json().catch(()=>({}));
+    if(!compRes.ok)throw Error(compData.error||'Erro ao finalizar vídeo no R2.');
+    onProgress(100);
+    return compData.url||startData.url;
+  }catch(err){
+    fetch('/api/r2/upload-abort',{
+      method:'POST',
+      headers:{...authH,'Content-Type':'application/json'},
+      body:JSON.stringify({key:startData.key,uploadId:startData.uploadId})
+    }).catch(()=>{});
+    throw err;
+  }
+}
 async function uploadMidiaDireta(prefix,folder,ev){
   const input=ev.target,file=input.files?.[0];
   if(!file)return;
@@ -3957,40 +4036,142 @@ async function uploadMidiaDireta(prefix,folder,ev){
   if(!supabaseClient||!isAdminUser(currentUser)){
     showToast('Entre como administrador para enviar arquivos.');input.value='';return;
   }
-  if(file.size>50*1024*1024){
-    showToast('Arquivo acima de 50 MB. Comprima o vídeo ou use link externo (R2/YouTube).');input.value='';return;
+  if(file.size>2000000000){
+    showToast('Arquivo acima de 2 GB. Comprima ou divida o vídeo antes de enviar.');input.value='';return;
   }
   const titleEl=$(prefix+'Title'),urlEl=$(prefix+'Url'),durEl=$(prefix+'Duration');
   if(titleEl&&!titleEl.value.trim()){
     titleEl.value=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
   }
-  if(statusEl){statusEl.hidden=false;statusEl.textContent='⏳ Lendo duração e enviando vídeo ('+(file.size/1048576).toFixed(1)+' MB)…';}
+  if(statusEl){statusEl.hidden=false;statusEl.style.color='';statusEl.textContent='⏳ Lendo duração e preparando envio ('+fmtTamanhoMidia(file.size)+')…';}
   input.disabled=true;
   try{
     const dur=await readLocalVideoDuration(file);
     if(dur>0&&dur<=86400&&durEl)durEl.value=Grade.format(dur);
-    const ext=(file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
-    const path=folder+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
-    const {error}=await supabaseClient.storage.from(MEDIA_BUCKET).upload(path,file,{
-      contentType:file.type||'video/mp4',cacheControl:'3600',upsert:false
-    });
-    if(error)throw error;
-    const {data}=supabaseClient.storage.from(MEDIA_BUCKET).getPublicUrl(path);
-    if(!data?.publicUrl)throw Error('Link público não retornado.');
-    if(urlEl)urlEl.value=data.publicUrl;
-    if(statusEl)statusEl.textContent='✅ Vídeo enviado! Confira o título e toque em salvar abaixo.';
+    let finalUrl='';
+    try{
+      finalUrl=await uploadViaR2(file,folder,pct=>{
+        if(statusEl)statusEl.textContent='⏳ Enviando para o R2: '+pct+'% ('+fmtTamanhoMidia(file.size)+')…';
+      });
+    }catch(r2Err){
+      if(r2Err?.code==='R2_UNAVAILABLE'){
+        if(file.size>50*1024*1024){
+          throw Error('R2 ainda não ativado no Cloudflare (acima de 50 MB exige o bucket R2 "maranata-midia").');
+        }
+        if(statusEl)statusEl.textContent='⏳ R2 não detectado — enviando pelo Supabase ('+fmtTamanhoMidia(file.size)+')…';
+        const ext=(file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+        const path=folder+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+        const {error}=await supabaseClient.storage.from(MEDIA_BUCKET).upload(path,file,{
+          contentType:file.type||'video/mp4',cacheControl:'3600',upsert:false
+        });
+        if(error)throw error;
+        const {data}=supabaseClient.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+        if(!data?.publicUrl)throw Error('Link público não retornado.');
+        finalUrl=data.publicUrl;
+      }else{
+        throw r2Err;
+      }
+    }
+    if(urlEl)urlEl.value=finalUrl;
+    if(statusEl){statusEl.style.color='#16a34a';statusEl.textContent='✅ Vídeo enviado! Confira o título e toque em salvar abaixo.';}
     showToast('Vídeo enviado com sucesso!');
   }catch(e){
     const msg=String(e?.message||e||'');
-    if(/bucket|not found|row-level|policy|403|404/i.test(msg)){
-      if(statusEl)statusEl.textContent='⚠️ Falta criar o bucket público "maranata-midia" no Supabase Storage (passo único).';
-      showToast('Crie o bucket público "maranata-midia" no Supabase Storage.');
-    }else{
-      if(statusEl)statusEl.textContent='❌ Erro ao enviar: '+msg;
-      showToast('Não foi possível enviar o vídeo.');
-    }
+    if(statusEl){statusEl.style.color='#dc2626';statusEl.textContent='⚠️ '+msg;}
+    showToast(e?.code==='QUOTA_EXCEEDED'?'Trava de 9 GB atingida! Apague vídeos antigos na Biblioteca R2.':'Não foi possível enviar o vídeo.');
   }finally{
     input.disabled=false;input.value='';
+  }
+}
+function formBibliotecaR2(){
+  return `<div class="admin-section">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h3 style="margin:0;">☁️ Espaço no Cloudflare R2 (Trava de 9 GB)</h3>
+        <button class="btn-secondary" onclick="carregarBibliotecaR2()">🔄 Atualizar</button>
+      </div>
+      <div id="r2QuotaBox"><p class="helper">Carregando uso do espaço…</p></div>
+      <p class="helper" style="margin-top:8px;">Quando o espaço chegar perto de 9,00 GB, novos envios são bloqueados automaticamente para manter o plano 100% gratuito. Basta apagar programas antigos abaixo para liberar espaço na hora.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px;">Vídeos salvos no R2</h3>
+      <div id="r2FileList"><p class="helper">Carregando lista de vídeos…</p></div>
+    </div>
+  </div>`;
+}
+async function carregarBibliotecaR2(){
+  const quotaEl=$('r2QuotaBox'),listEl=$('r2FileList');
+  if(!quotaEl||!listEl)return;
+  try{
+    const token=await getAdminJwt();
+    if(!token){quotaEl.innerHTML='<p class="helper">Entre como administrador para ver a biblioteca.</p>';listEl.innerHTML='';return;}
+    const res=await fetch('/api/r2/list',{headers:{Authorization:'Bearer '+token}});
+    if(res.status===404||res.status===503){
+      quotaEl.innerHTML='<p class="helper" style="color:#d97706;">⚠️ Bucket R2 <strong>maranata-midia</strong> ainda não foi criado ou conectado no Cloudflare. Crie o bucket na aba R2 do Cloudflare e faça um novo deploy.</p>';
+      listEl.innerHTML='';
+      return;
+    }
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error(data.error||'Erro ao listar arquivos.');
+    const pct=Math.min(100,Number(data.percent)||0);
+    const barColor=pct>=90?'#dc2626':pct>=70?'#d97706':'#16a34a';
+    quotaEl.innerHTML=`
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:6px;">
+        <span>Usado: ${fmtTamanhoMidia(data.usedBytes)} de ${fmtTamanhoMidia(data.limitBytes)} (${pct}%)</span>
+        <span style="color:${barColor};">Livre: ${fmtTamanhoMidia(data.remainingBytes)}</span>
+      </div>
+      <div style="width:100%;height:14px;background:rgba(148,163,184,0.25);border-radius:999px;overflow:hidden;">
+        <div style="width:${pct}%;height:100%;background:${barColor};transition:width .3s;"></div>
+      </div>`;
+    const files=data.files||[];
+    if(!files.length){
+      listEl.innerHTML='<p class="helper">Nenhum vídeo enviado para o R2 ainda. Use o botão de envio nas abas <strong>✨ Vinhetas</strong> ou <strong>🎧 Auto DJ</strong>.</p>';
+      return;
+    }
+    listEl.innerHTML=files.map(f=>{
+      const badge=f.folder==='vinhetas'?'✨ Vinheta':'🎧 Auto DJ';
+      const dt=f.uploaded?new Date(f.uploaded).toLocaleDateString('pt-BR'):'';
+      const safeKey=escapeHtml(f.key).replace(/'/g,"\\'");
+      const safeName=escapeHtml(f.name).replace(/'/g,"\\'");
+      const safeUrl=escapeHtml(f.url).replace(/'/g,"\\'");
+      return `<div class="admin-list-item">
+        <div class="admin-list-info">
+          <div class="admin-list-title">${badge} · ${escapeHtml(f.name)}</div>
+          <div class="admin-list-sub">${fmtTamanhoMidia(f.size)}${dt?' · Enviado em '+dt:''}</div>
+        </div>
+        <div class="buttonRow">
+          <button class="btn-secondary" onclick="copiarLinkR2('${safeUrl}')">📋 Link</button>
+          <a class="btn-secondary" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" style="text-decoration:none;">▶ Abrir</a>
+          <button class="btn-danger" onclick="apagarArquivoR2('${safeKey}','${safeName}')">🗑️ Apagar</button>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(e){
+    quotaEl.innerHTML='<p class="helper" style="color:#dc2626;">❌ '+escapeHtml(e?.message||String(e))+'</p>';
+    listEl.innerHTML='';
+  }
+}
+function copiarLinkR2(url){
+  if(navigator.clipboard?.writeText){
+    navigator.clipboard.writeText(url).then(()=>showToast('Link do vídeo copiado!')).catch(()=>prompt('Copie o link:',url));
+  }else{
+    prompt('Copie o link:',url);
+  }
+}
+async function apagarArquivoR2(key,name){
+  if(!confirm('Apagar definitivamente "'+name+'" do Cloudflare R2 para liberar espaço?\n\nLembre de remover o item também da lista do Auto DJ ou Vinhetas se ainda estiver lá.'))return;
+  try{
+    const token=await getAdminJwt();
+    const res=await fetch('/api/r2/delete?key='+encodeURIComponent(key),{
+      method:'DELETE',
+      headers:{Authorization:'Bearer '+token}
+    });
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error(data.error||'Erro ao apagar vídeo.');
+    showToast('Vídeo apagado! Espaço liberado.');
+    carregarBibliotecaR2();
+  }catch(e){
+    showToast('Erro ao apagar: '+(e?.message||e));
   }
 }
 function admSaveVinhetaFreq(){
@@ -4047,7 +4228,7 @@ function formVinhetas(){
     <div class="card">
       <h3 id="vinHeading">Nova Vinheta</h3>
       <div class="form-group"><label class="form-label" for="admVinTitle">Nome da Vinheta</label><input id="admVinTitle" class="input" placeholder="Ex: Vinheta Maranata TV 10s" /></div>
-      <div class="form-group"><label class="form-label" for="admVinFile">📤 Enviar vinheta do aparelho (.mp4 / .webm — até 50 MB)</label>
+      <div class="form-group"><label class="form-label" for="admVinFile">📤 Enviar vinheta do aparelho (.mp4 / .webm — R2 com trava de 9 GB)</label>
         <input type="file" id="admVinFile" accept="video/mp4,video/webm,video/quicktime" class="input" onchange="uploadMidiaDireta('admVin','vinhetas',event)" />
         <p class="helper" id="admVinUploadStatus" hidden></p></div>
       <div class="form-group"><label class="form-label" for="admVinUrl">Ou cole o link do vídeo (.mp4 / .webm sem logo ou YouTube)</label><input id="admVinUrl" class="input" placeholder="https://.../vinheta.mp4" oninput="clearDuration('admVin')" /></div>
@@ -4080,7 +4261,7 @@ function formDJ(){
     <h3 id="djHeading">Adicionar ao Auto DJ</h3>
     <p class="helper">A lista se repete entre os programas. Todos acompanham o mesmo ponto da sequência.</p>
     <div class="form-group"><label class="form-label" for="admDjTitle">Título</label><input id="admDjTitle" class="input" placeholder="Nome do vídeo" /></div>
-    <div class="form-group"><label class="form-label" for="admDjFile">📤 Enviar vídeo direto do aparelho (.mp4 / .webm — sem logo, até 50 MB)</label>
+    <div class="form-group"><label class="form-label" for="admDjFile">📤 Enviar vídeo direto do aparelho (.mp4 / .webm — sem logo, até 2 GB no R2)</label>
       <input type="file" id="admDjFile" accept="video/mp4,video/webm,video/quicktime" class="input" onchange="uploadMidiaDireta('admDj','autodj',event)" />
       <p class="helper" id="admDjUploadStatus" hidden></p></div>
     <div class="form-group"><label class="form-label" for="admDjUrl">Ou cole o link do YouTube / vídeo direto (.mp4 / .m3u8)</label><input id="admDjUrl" class="input" placeholder="https://youtu.be/… ou https://.../video.mp4" oninput="clearDuration('admDj')" /></div>
