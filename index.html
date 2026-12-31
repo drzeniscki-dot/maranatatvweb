@@ -320,31 +320,200 @@
     [data-theme="light"] .btn-ghost { color: #1d4ed8; }
     .btn-ghost:hover { background: rgba(59,130,246,0.2); }
     /* WEATHER CARD */
-    .weather-main {
+    .weather-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
-    .weather-temp { font-size: 2.2rem; font-weight: 800; line-height: 1; }
-    .weather-desc { font-size: 0.9rem; color: var(--text-muted); margin-top: 4px; }
-    .weather-grid {
+    .weather-hero {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      min-width: 0;
+    }
+    .weather-hero-icon {
+      width: 48px;
+      height: 48px;
+      flex: none;
+      margin-top: 2px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      place-items: center;
+      color: var(--text-muted);
+    }
+    .weather-hero-icon svg { width: 46px; height: 46px; }
+    .weather-temp { font-size: 2.35rem; font-weight: 800; line-height: 1; letter-spacing: -0.5px; }
+    .weather-desc { font-size: 0.92rem; color: var(--text-muted); margin-top: 5px; font-weight: 500; }
+    .weather-loc {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .weather-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+    .weather-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .weather-icon-btn:hover {
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    [data-theme="light"] .weather-icon-btn:hover { background: rgba(15,23,42,0.06); }
+    .weather-icon-btn.spinning svg { animation: w-spin 0.8s linear infinite; }
+    @keyframes w-spin { to { transform: rotate(360deg); } }
+    .weather-search-wrap {
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
       gap: 8px;
     }
-    @media (min-width: 600px) { .weather-grid { grid-template-columns: repeat(6, 1fr); } }
-    .weather-stat {
+    .weather-search-wrap[hidden] { display: none; }
+    .weather-search-row { display: flex; gap: 6px; }
+    .weather-search-results {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
       background: rgba(255,255,255,0.03);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 9px 8px;
-      text-align: center;
+      padding: 6px;
+    }
+    [data-theme="light"] .weather-search-results { background: #f8fafc; }
+    .weather-city-opt {
+      text-align: left;
+      background: transparent;
+      border: 0;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.84rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .weather-city-opt:hover { background: rgba(59,130,246,0.14); }
+    .weather-city-opt span { font-size: 0.75rem; color: var(--text-muted); }
+    .weather-feels-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+    .weather-feels-bar span { display: inline-flex; align-items: center; gap: 4px; }
+    .weather-min-arrow { color: #60a5fa; font-weight: 700; }
+    .weather-max-arrow { color: #f87171; font-weight: 700; }
+    .weather-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    @media (min-width: 680px) { .weather-grid { grid-template-columns: repeat(3, 1fr); } }
+    .weather-stat {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-align: left;
     }
     [data-theme="light"] .weather-stat { background: #f8fafc; }
-    .weather-stat-lbl { font-size: 0.7rem; color: var(--text-muted); display: block; }
-    .weather-stat-val { font-size: 0.88rem; font-weight: 700; margin-top: 2px; display: block; }
+    .weather-stat-ico {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      display: grid;
+      place-items: center;
+    }
+    .weather-stat-lbl { font-size: 0.73rem; color: var(--text-muted); display: block; line-height: 1.2; }
+    .weather-stat-val { font-size: 0.94rem; font-weight: 700; margin-top: 3px; display: block; line-height: 1.2; }
+    .weather-week-head {
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 18px 0 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .weather-week-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    @media (min-width: 680px) { .weather-week-grid { grid-template-columns: repeat(7, 1fr); } }
+    .weather-day-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      text-align: center;
+    }
+    [data-theme="light"] .weather-day-card { background: #f8fafc; }
+    .weather-day-name { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
+    .weather-day-ico { width: 26px; height: 26px; display: grid; place-items: center; }
+    .weather-day-ico svg { width: 24px; height: 24px; }
+    .weather-day-max { font-size: 0.92rem; font-weight: 800; line-height: 1.1; }
+    .weather-day-min { font-size: 0.76rem; color: var(--text-muted); line-height: 1.1; }
+    .weather-day-rain {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.72rem;
+      color: #60a5fa;
+      font-weight: 600;
+      margin-top: 1px;
+    }
+    .weather-sun-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 12px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .weather-sun-item { display: inline-flex; align-items: center; gap: 6px; }
+    .weather-footer-time {
+      text-align: center;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      margin-top: 10px;
+      opacity: 0.85;
+    }
     /* NEWS CAROUSEL */
     .section-head {
       display: flex;
@@ -1517,34 +1686,88 @@
           <button class="btn-ghost" onclick="compartilharVersiculo()">Compartilhar no WhatsApp</button>
         </div>
       </div>
-      <!-- Clima Bagé - RS -->
+      <!-- Clima Completo (Bagé - RS ou cidade buscada) -->
       <div class="card" id="weatherCard">
-        <div class="card-header">
-          <div class="card-title-group">
-            <div class="card-badge-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/></svg>
-            </div>
-            <div>
-              <div class="card-title">Clima em Bagé - RS</div>
-              <div class="card-subtitle" id="weatherUpdated">Atualizando tempo agora...</div>
+        <div class="weather-top">
+          <div class="weather-hero">
+            <div class="weather-hero-icon" id="weatherEmoji" aria-hidden="true"></div>
+            <div style="min-width:0;">
+              <div class="weather-temp" id="weatherTemp">--°C</div>
+              <div class="weather-desc" id="weatherDesc">Carregando previsão...</div>
+              <div class="weather-loc">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <span id="weatherCityLabel">Bagé, Rio Grande do Sul</span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="weather-main">
-          <div>
-            <div class="weather-temp" id="weatherTemp">--°C</div>
-            <div class="weather-desc" id="weatherDesc">Carregando previsão...</div>
+          <div class="weather-actions">
+            <button type="button" class="weather-icon-btn" id="weatherSearchBtn" onclick="toggleWeatherSearch()" title="Trocar cidade" aria-label="Buscar cidade">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </button>
+            <button type="button" class="weather-icon-btn" id="weatherRefreshBtn" onclick="carregarClimaBage(true)" title="Atualizar clima" aria-label="Atualizar clima">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            </button>
           </div>
-          <div style="font-size:2.4rem;" id="weatherEmoji">⛅</div>
         </div>
+
+        <div class="weather-search-wrap" id="weatherSearchWrap" hidden>
+          <div class="weather-search-row">
+            <input type="search" id="weatherCityInput" class="input" placeholder="Digite sua cidade (ex: Bagé, Porto Alegre)..." onkeydown="if(event.key==='Enter'){event.preventDefault();buscarCidadeClima();}" />
+            <button type="button" class="btn-primary" style="padding:0 14px;white-space:nowrap;" onclick="buscarCidadeClima()">Buscar</button>
+          </div>
+          <div class="weather-search-results" id="weatherSearchResults" hidden></div>
+        </div>
+
+        <div class="weather-feels-bar">
+          <span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+            Sensação: <strong id="wFeels" style="color:var(--text);">--</strong>
+          </span>
+          <span><span class="weather-min-arrow">↓</span> <span id="wMin">--°</span></span>
+          <span><span class="weather-max-arrow">↑</span> <span id="wMax">--°</span></span>
+        </div>
+
         <div class="weather-grid">
-          <div class="weather-stat"><span class="weather-stat-lbl">Sensação</span><span class="weather-stat-val" id="wFeels">--</span></div>
-          <div class="weather-stat"><span class="weather-stat-lbl">Umidade</span><span class="weather-stat-val" id="wHum">--</span></div>
-          <div class="weather-stat"><span class="weather-stat-lbl">Vento</span><span class="weather-stat-val" id="wWind">--</span></div>
-          <div class="weather-stat"><span class="weather-stat-lbl">Pressão</span><span class="weather-stat-val" id="wPress">--</span></div>
-          <div class="weather-stat"><span class="weather-stat-lbl">Visibilidade</span><span class="weather-stat-val" id="wVis">--</span></div>
-          <div class="weather-stat"><span class="weather-stat-lbl">Índice UV</span><span class="weather-stat-val" id="wUv">--</span></div>
+          <div class="weather-stat">
+            <div class="weather-stat-ico" style="color:#60a5fa;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></div>
+            <div><span class="weather-stat-lbl">Umidade</span><span class="weather-stat-val" id="wHum">--</span></div>
+          </div>
+          <div class="weather-stat">
+            <div class="weather-stat-ico" style="color:#22d3ee;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></svg></div>
+            <div><span class="weather-stat-lbl">Vento</span><span class="weather-stat-val" id="wWind">--</span></div>
+          </div>
+          <div class="weather-stat">
+            <div class="weather-stat-ico" style="color:#94a3b8;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <div><span class="weather-stat-lbl">Visibilidade</span><span class="weather-stat-val" id="wVis">--</span></div>
+          </div>
+          <div class="weather-stat">
+            <div class="weather-stat-ico" style="color:#f59e0b;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg></div>
+            <div><span class="weather-stat-lbl">Índice UV</span><span class="weather-stat-val" id="wUv">--</span></div>
+          </div>
+          <div class="weather-stat">
+            <div class="weather-stat-ico" style="color:#94a3b8;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></div>
+            <div><span class="weather-stat-lbl">Nuvens</span><span class="weather-stat-val" id="wClouds">--</span></div>
+          </div>
+          <div class="weather-stat">
+            <div class="weather-stat-ico" style="color:#94a3b8;"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg></div>
+            <div><span class="weather-stat-lbl">Pressão</span><span class="weather-stat-val" id="wPress">--</span></div>
+          </div>
         </div>
+
+        <div class="weather-week-head">Previsão da semana</div>
+        <div class="weather-week-grid" id="weatherWeekGrid"></div>
+
+        <div class="weather-sun-row">
+          <span class="weather-sun-item">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" aria-hidden="true"><path d="M12 2v8"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m8 6 4-4 4 4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>
+            Nascer: <strong id="wSunrise" style="color:var(--text);">--:--</strong>
+          </span>
+          <span class="weather-sun-item">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2" aria-hidden="true"><path d="M12 10V2"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="m19.07 10.93-1.41 1.41"/><path d="M22 22H2"/><path d="m16 6-4 4-4-4"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>
+            Pôr: <strong id="wSunset" style="color:var(--text);">--:--</strong>
+          </span>
+        </div>
+        <div class="weather-footer-time" id="weatherUpdated">Atualizando tempo agora...</div>
       </div>
       <!-- Últimas Notícias -->
       <div class="section-head">
@@ -3338,47 +3561,161 @@ function previewDuration(which){
       }
       document.body.removeChild(ta);
     }
-    /* ==================== WEATHER (BAGÉ - RS, CURRENT HOUR UV/VIS) ==================== */
-    async function carregarClimaBage() {
+    /* ==================== WEATHER (7-DAY FORECAST + CITY SEARCH) ==================== */
+    const DEFAULT_WEATHER_LOC = { name: "Bagé, Rio Grande do Sul", lat: -31.3314, lon: -54.1069 };
+    function getSavedWeatherLoc() {
       try {
-        const url = "https://api.open-meteo.com/v1/forecast?latitude=-31.3314&longitude=-54.1069&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m&hourly=uv_index,visibility&timezone=America%2FSao_Paulo&forecast_days=1";
+        const raw = JSON.parse(localStorage.getItem("maranata_weather_loc") || "null");
+        if (raw && Number.isFinite(raw.lat) && Number.isFinite(raw.lon) && raw.name) return raw;
+      } catch {}
+      return DEFAULT_WEATHER_LOC;
+    }
+    function saveWeatherLoc(loc) {
+      try { localStorage.setItem("maranata_weather_loc", JSON.stringify(loc)); } catch {}
+    }
+    function windDegToCompass(deg) {
+      if (!Number.isFinite(deg)) return "";
+      const dirs = ["N", "NE", "L", "SE", "S", "SO", "O", "NO"];
+      return " " + dirs[Math.round(((deg % 360) / 45)) % 8];
+    }
+    function weatherIconSvg(code) {
+      if (code === 0) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>';
+      }
+      if ([1, 2].includes(code)) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="9" r="3.2" stroke="#f59e0b"/><path d="M15 3.5V4.5M20.5 9H19.5M18.9 5.1l-.7.7" stroke="#f59e0b"/><path d="M16.5 19H7.5a4.5 4.5 0 1 1 .8-8.9A5.5 5.5 0 0 1 18.8 12a3.5 3.5 0 0 1-2.3 7Z" stroke="#94a3b8"/></svg>';
+      }
+      if (code === 3 || [45, 48].includes(code)) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18.5H8a5 5 0 1 1 1-9.9 6 6 0 0 1 11.4 2.4 4 4 0 0 1-2.9 7.5Z"/></svg>';
+      }
+      if ([95, 96, 99].includes(code)) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15.5H8a4.5 4.5 0 1 1 .9-8.9 5.5 5.5 0 0 1 10.6 2.1 3.6 3.6 0 0 1-2 6.8Z" stroke="#eab308"/><path d="M13 12l-2.5 5h3l-1.5 4" stroke="#facc15"/></svg>';
+      }
+      if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 15H8a4.5 4.5 0 1 1 .9-8.9 5.5 5.5 0 0 1 10.6 2.1 3.6 3.6 0 0 1-2 6.8Z"/><path d="M8.5 18v2M12 18.5v2M15.5 18v2"/></svg>';
+      }
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><path d="M17.5 18.5H8a5 5 0 1 1 1-9.9 6 6 0 0 1 11.4 2.4 4 4 0 0 1-2.9 7.5Z"/></svg>';
+    }
+    function interpretarCodigoClima(code) {
+      if (code === 0) return { text: "Céu limpo" };
+      if (code === 1) return { text: "Predominantemente limpo" };
+      if (code === 2) return { text: "Parcialmente nublado" };
+      if (code === 3) return { text: "Nublado" };
+      if ([45, 48].includes(code)) return { text: "Neblina" };
+      if ([51, 53, 55].includes(code)) return { text: "Garoa" };
+      if ([61, 63, 80, 81].includes(code)) return { text: "Chuva" };
+      if ([65, 82].includes(code)) return { text: "Chuva forte" };
+      if ([95, 96, 99].includes(code)) return { text: "Trovoada nas proximidades" };
+      return { text: "Tempo estável" };
+    }
+    function toggleWeatherSearch() {
+      const wrap = $("weatherSearchWrap");
+      wrap.hidden = !wrap.hidden;
+      if (!wrap.hidden) {
+        const inp = $("weatherCityInput");
+        inp.focus();
+      }
+    }
+    async function buscarCidadeClima() {
+      const q = ($("weatherCityInput").value || "").trim();
+      const box = $("weatherSearchResults");
+      if (!q) {
+        box.hidden = false;
+        box.innerHTML = `<button type="button" class="weather-city-opt" onclick="selecionarCidadeClima(${DEFAULT_WEATHER_LOC.lat},${DEFAULT_WEATHER_LOC.lon},'Bagé, Rio Grande do Sul')"><strong>Bagé, Rio Grande do Sul</strong><span>Padrão da TV</span></button>`;
+        return;
+      }
+      box.hidden = false;
+      box.innerHTML = '<div style="padding:8px 10px;font-size:.82rem;color:var(--text-muted);">Buscando cidades...</div>';
+      try {
+        const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(q) + "&count=5&language=pt&format=json");
+        const j = await r.json();
+        const list = j.results || [];
+        if (!list.length) {
+          box.innerHTML = '<div style="padding:8px 10px;font-size:.82rem;color:var(--text-muted);">Nenhuma cidade encontrada.</div>';
+          return;
+        }
+        box.innerHTML = list.map(c => {
+          const label = [c.name, c.admin1].filter(Boolean).join(", ");
+          const safe = escapeHtml(label).replace(/'/g, "&#39;");
+          return `<button type="button" class="weather-city-opt" onclick="selecionarCidadeClima(${c.latitude},${c.longitude},'${safe}')"><strong>${escapeHtml(c.name)}</strong><span>${escapeHtml([c.admin1, c.country_code].filter(Boolean).join(" • "))}</span></button>`;
+        }).join("") + `<button type="button" class="weather-city-opt" onclick="selecionarCidadeClima(${DEFAULT_WEATHER_LOC.lat},${DEFAULT_WEATHER_LOC.lon},'Bagé, Rio Grande do Sul')"><strong>Voltar para Bagé, RS</strong><span>Padrão da TV</span></button>`;
+      } catch {
+        box.innerHTML = '<div style="padding:8px 10px;font-size:.82rem;color:var(--text-muted);">Erro ao buscar cidade.</div>';
+      }
+    }
+    function selecionarCidadeClima(lat, lon, name) {
+      saveWeatherLoc({ lat, lon, name });
+      $("weatherSearchWrap").hidden = true;
+      $("weatherSearchResults").hidden = true;
+      $("weatherCityInput").value = "";
+      carregarClimaBage(true);
+    }
+    async function carregarClimaBage(manual = false) {
+      const refBtn = $("weatherRefreshBtn");
+      if (manual && refBtn) refBtn.classList.add("spinning");
+      const loc = getSavedWeatherLoc();
+      $("weatherCityLabel").textContent = loc.name;
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,cloud_cover&hourly=uv_index,visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7`;
         const res = await fetch(url);
-        if(!res.ok)throw Error();
+        if (!res.ok) throw Error();
         const data = await res.json();
         const cur = data.current || {};
-        if(!Number.isFinite(cur.temperature_2m))throw Error();
+        if (!Number.isFinite(cur.temperature_2m)) throw Error();
         const hourly = data.hourly || {};
+        const daily = data.daily || {};
         const times = hourly.time || [];
         const curHourPrefix = (cur.time || "").slice(0, 13);
         let hIdx = times.findIndex(t => t.startsWith(curHourPrefix));
         if (hIdx < 0) hIdx = Math.min(new Date().getHours(), Math.max(0, times.length - 1));
-        const uv = hourly.uv_index && hourly.uv_index[hIdx] !== undefined ? Number(hourly.uv_index[hIdx]).toFixed(1) : "--";
+        const uv = hourly.uv_index && hourly.uv_index[hIdx] !== undefined ? Math.round(Number(hourly.uv_index[hIdx])) : "--";
         const visM = hourly.visibility && hourly.visibility[hIdx] !== undefined ? hourly.visibility[hIdx] : null;
-        const visKm = visM !== null ? (visM / 1000).toFixed(1) + " km" : "--";
+        const visKm = visM !== null ? Math.round(visM / 1000) + " km" : "--";
         const codeInfo = interpretarCodigoClima(cur.weather_code);
-        document.getElementById("weatherTemp").textContent = cur.temperature_2m !== undefined ? Math.round(cur.temperature_2m) + "°C" : "--°C";
-        document.getElementById("weatherDesc").textContent = codeInfo.text;
-        document.getElementById("weatherEmoji").textContent = codeInfo.emoji;
-        document.getElementById("wFeels").textContent = cur.apparent_temperature !== undefined ? Math.round(cur.apparent_temperature) + "°C" : "--";
-        document.getElementById("wHum").textContent = cur.relative_humidity_2m !== undefined ? cur.relative_humidity_2m + "%" : "--";
-        document.getElementById("wWind").textContent = cur.wind_speed_10m !== undefined ? Math.round(cur.wind_speed_10m) + " km/h" : "--";
-        document.getElementById("wPress").textContent = cur.surface_pressure !== undefined ? Math.round(cur.surface_pressure) + " hPa" : "--";
-        document.getElementById("wVis").textContent = visKm;
-        document.getElementById("wUv").textContent = uv;
-        $('weatherUpdated').textContent=(cur.time?'Dados das '+cur.time.slice(11,16)+' • ':'')+'Open-Meteo';
+        $("weatherTemp").textContent = Math.round(cur.temperature_2m) + "°C";
+        $("weatherDesc").textContent = codeInfo.text;
+        $("weatherEmoji").innerHTML = weatherIconSvg(cur.weather_code);
+        $("wFeels").textContent = cur.apparent_temperature !== undefined ? Math.round(cur.apparent_temperature) + "°C" : "--";
+        $("wMin").textContent = daily.temperature_2m_min && daily.temperature_2m_min[0] !== undefined ? Math.round(daily.temperature_2m_min[0]) + "°" : "--°";
+        $("wMax").textContent = daily.temperature_2m_max && daily.temperature_2m_max[0] !== undefined ? Math.round(daily.temperature_2m_max[0]) + "°" : "--°";
+        $("wHum").textContent = cur.relative_humidity_2m !== undefined ? Math.round(cur.relative_humidity_2m) + "%" : "--";
+        $("wWind").textContent = cur.wind_speed_10m !== undefined ? Math.round(cur.wind_speed_10m) + " km/h" + windDegToCompass(cur.wind_direction_10m) : "--";
+        $("wVis").textContent = visKm;
+        $("wUv").textContent = String(uv);
+        $("wClouds").textContent = cur.cloud_cover !== undefined ? Math.round(cur.cloud_cover) + "%" : "--";
+        $("wPress").textContent = cur.surface_pressure !== undefined ? Math.round(cur.surface_pressure) + " hPa" : "--";
+        $("wSunrise").textContent = daily.sunrise && daily.sunrise[0] ? daily.sunrise[0].slice(11, 16) : "--:--";
+        $("wSunset").textContent = daily.sunset && daily.sunset[0] ? daily.sunset[0].slice(11, 16) : "--:--";
+
+        const weekEl = $("weatherWeekGrid");
+        const dayNames = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+        const dTimes = daily.time || [];
+        weekEl.innerHTML = dTimes.slice(0, 7).map((iso, i) => {
+          const dt = new Date(iso + "T12:00:00");
+          const label = i === 0 ? "Hoje" : dayNames[dt.getDay()];
+          const dCode = (daily.weather_code || [])[i];
+          const dMax = (daily.temperature_2m_max || [])[i];
+          const dMin = (daily.temperature_2m_min || [])[i];
+          const dRain = (daily.precipitation_probability_max || [])[i];
+          return `<div class="weather-day-card">
+            <span class="weather-day-name">${label}</span>
+            <span class="weather-day-ico" aria-hidden="true">${weatherIconSvg(dCode)}</span>
+            <span class="weather-day-max">${dMax !== undefined ? Math.round(dMax) + "°" : "--"}</span>
+            <span class="weather-day-min">${dMin !== undefined ? Math.round(dMin) + "°" : "--"}</span>
+            <span class="weather-day-rain"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>${dRain !== undefined ? Math.round(dRain) + "%" : "--"}</span>
+          </div>`;
+        }).join("");
+
+        const nowD = new Date();
+        const hh = String(nowD.getHours()).padStart(2, "0");
+        const mm = String(nowD.getMinutes()).padStart(2, "0");
+        $("weatherUpdated").textContent = `Atualizado às ${hh}:${mm}`;
       } catch (e) {
-        document.getElementById("weatherDesc").textContent = "Clima indisponível";
-        document.getElementById("weatherUpdated").textContent = "Tente novamente mais tarde";
+        $("weatherDesc").textContent = "Clima indisponível";
+        $("weatherUpdated").textContent = "Toque em atualizar para tentar novamente";
+      } finally {
+        if (refBtn) setTimeout(() => refBtn.classList.remove("spinning"), 350);
       }
-    }
-    function interpretarCodigoClima(code) {
-      if (code === 0) return { text: "Céu limpo", emoji: "☀️" };
-      if ([1, 2].includes(code)) return { text: "Parcialmente nublado", emoji: "⛅" };
-      if (code === 3) return { text: "Nublado", emoji: "☁️" };
-      if ([45, 48].includes(code)) return { text: "Neblina", emoji: "🌫️" };
-      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return { text: "Chuva", emoji: "🌧️" };
-      if ([95, 96, 99].includes(code)) return { text: "Tempestade", emoji: "⛈️" };
-      return { text: "Tempo estável", emoji: "🌤️" };
     }
     /* ==================== CATALOG, NEWS, DEVOTIONAL, SCHEDULE PAGES ==================== */
     function renderizarCatalogo() {
