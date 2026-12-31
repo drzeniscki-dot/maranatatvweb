@@ -1239,7 +1239,7 @@
     .player-shell.floating .pip-controls{top:-37px;right:0}
     .page-view.pip-view{display:block;animation:none;height:0}
     .pip-view>*:not(#livePlayerHost){display:none}
-    #ytMount{width:100%;height:100%}
+    #ytMount{width:100%;height:100%}#ytMount video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
     #playerIdle{position:absolute;inset:0;display:grid;gap:12px;place-content:center;justify-items:center;color:#c7dcff;text-align:center;font-size:.9rem;padding:12px}
     #idleLogo{width:75px;max-height:80px;object-fit:contain}
     .schedule-item.now{border-color:#377aff}
@@ -1849,6 +1849,7 @@
         <button class="admin-nav-btn" data-tab="podcasts" onclick="abrirAbaAdmin('podcasts')">🎙️ Podcasts</button>
         <button class="admin-nav-btn" data-tab="transmissao" onclick="abrirAbaAdmin('transmissao')">📡 Transmissão</button>
         <button class="admin-nav-btn" data-tab="autodj" onclick="abrirAbaAdmin('autodj')">🎧 Auto DJ</button>
+        <button class="admin-nav-btn" data-tab="vinhetas" onclick="abrirAbaAdmin('vinhetas')">✨ Vinhetas</button>
         <button class="admin-nav-btn" data-tab="anuncios" onclick="abrirAbaAdmin('anuncios')">🖼️ Anúncios</button>
         <button class="admin-nav-btn" data-tab="programacao" onclick="abrirAbaAdmin('programacao')">📅 Programação</button>
         <button class="admin-nav-btn" data-tab="patrocinadores" onclick="abrirAbaAdmin('patrocinadores')">❤️ Patrocinadores</button>
@@ -1894,11 +1895,11 @@
       config:{
         siteName:"MARANATA TV WEB",whatsapp:"",whatsappMsg:"Olá! Vim pelo site da Maranata TV Web.",
         pixKey:"",pixOwner:"",logoTv:"",logoIgreja:"",
-        liveMode:"autodj",liveSerial:"",djAnchor:0,youtubeLiveUrl:"",youtubeChannelId:"",
+        liveMode:"autodj",liveSerial:"",djAnchor:0,youtubeLiveUrl:"",youtubeChannelId:"",hlsLiveUrl:"",hlsStatusUrl:"",vinhetaEvery:0,
         radioUrl:"",radioName:"Rádio Maranata Web",socials:{facebook:"",instagram:"",youtube:"",twitter:""}
       },
       banners:[{id:"b1",tag:"BAGÉ • RS",title:"Maranata TV Web",subtitle:"Informação a serviço da comunidade.",action:"news"}],
-      catalog:[],playlists:[],autodj:[],news:[],schedule:{},
+      catalog:[],playlists:[],autodj:[],vinhetas:[],news:[],schedule:{},
       sponsors:[{id:"sp1",name:"Igreja Evangélica Universal Assembleia",logo:"",url:""}]
     };
     const DEVOTIONALS = [
@@ -1963,6 +1964,79 @@ function youtubeList(s){
   const v=parseYoutube(s)?.searchParams.get('list');
   return /^[\w-]{8,120}$/.test(v||'')?v:'';
 }
+function isDirectVideoUrl(input){
+  const u=secureUrl(input);
+  if(!u)return false;
+  if(extractYoutubeId(u))return false;
+  return /\.(?:m3u8|mp4|webm|ogg|mov)(?:[?#].*)?$/i.test(u)||/\/hls\//i.test(u)||/cloudflarestream\.com/i.test(u);
+}
+function isHlsUrl(input){
+  const u=secureUrl(input);
+  return Boolean(u&&(/\.m3u8(?:[?#].*)?$/i.test(u)||/\/hls\//i.test(u)));
+}
+function mediaSourceOf(item){
+  const raw=item?.url||item?.youtube||'';
+  if(isDirectVideoUrl(raw))return {source:isHlsUrl(raw)?'hls':'mp4',mediaUrl:secureUrl(raw),vid:''};
+  const vid=extractYoutubeId(raw);
+  if(vid)return {source:'youtube',mediaUrl:'',vid};
+  return null;
+}
+let obsLiveOnline=false,obsProbeTimer=0,hlsApiPromise=null;
+function getHlsLib(){
+  if(window.Hls)return Promise.resolve(window.Hls);
+  if(hlsApiPromise)return hlsApiPromise;
+  hlsApiPromise=new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    const fail=()=>{clearTimeout(t);s.remove();hlsApiPromise=null;reject(Error('HLS indisponível'))};
+    const t=setTimeout(fail,14000);
+    s.onload=()=>{clearTimeout(t);window.Hls?resolve(window.Hls):fail()};
+    s.onerror=fail;
+    s.src='https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+    document.head.appendChild(s);
+  });
+  return hlsApiPromise;
+}
+async function checkObsLive(){
+  const cfg=STATE.config;
+  if(!cfg.hlsLiveUrl||cfg.liveMode!=='auto'){
+    if(obsLiveOnline){obsLiveOnline=false;updateStrip();if(onAir())syncSignal();}
+    return false;
+  }
+  let live=false;
+  const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+  const timer=setTimeout(()=>ctrl?.abort(),6000);
+  try{
+    if(cfg.hlsStatusUrl){
+      const r=await fetch(cfg.hlsStatusUrl,{cache:'no-store',signal:ctrl?.signal});
+      if(r.ok){
+        const j=await r.json();
+        live=Boolean(j&&(j.online===true||j.live===true||j.active===true||j.isLive===true));
+      }
+    }else{
+      const r=await fetch(cfg.hlsLiveUrl,{cache:'no-store',signal:ctrl?.signal});
+      if(r.ok){
+        const txt=await r.text();
+        live=txt.includes('#EXTM3U');
+      }
+    }
+  }catch{live=false}
+  clearTimeout(timer);
+  const changed=live!==obsLiveOnline;
+  obsLiveOnline=live;
+  if(changed){
+    if(live)tv.failed.forEach(k=>{if(k.startsWith('hls:'))tv.failed.delete(k)});
+    updateStrip();
+    if(onAir())syncSignal();
+  }
+  const st=$('obsLiveStatusTag');
+  if(st)st.textContent=live?'🟢 Sinal OBS detectado AO VIVO':'⚪ Sinal OBS offline no momento';
+  return live;
+}
+function startObsProbe(){
+  clearInterval(obsProbeTimer);
+  checkObsLive();
+  obsProbeTimer=setInterval(()=>{if(!document.hidden)checkObsLive()},15000);
+}
 function getYoutubeThumb(url,customThumb){
   const id=extractYoutubeId(url);
   return secureUrl(customThumb)||(id?'https://img.youtube.com/vi/'+id+'/hqdefault.jpg':getTvLogoSrc());
@@ -1977,8 +2051,10 @@ function cleanData(raw){
   const out={config:{
     siteName:'MARANATA TV WEB',whatsapp:text(cfg.whatsapp).replace(/\D/g,''),whatsappMsg:text(cfg.whatsappMsg),
     pixKey:text(cfg.pixKey),pixOwner:text(cfg.pixOwner),logoTv:png(cfg.logoTv),logoIgreja:png(cfg.logoIgreja),
-    liveMode:cfg.liveMode==='live'?'live':'autodj',liveSerial:text(cfg.liveSerial),liveUntil:Number.isSafeInteger(cfg.liveUntil)?cfg.liveUntil:0,
+    liveMode:['auto','hls','live','autodj'].includes(cfg.liveMode)?cfg.liveMode:'autodj',liveSerial:text(cfg.liveSerial),liveUntil:Number.isSafeInteger(cfg.liveUntil)?cfg.liveUntil:0,
     youtubeLiveUrl:text(cfg.youtubeLiveUrl),youtubeChannelId:extractChannelId(cfg.youtubeChannelId),
+    hlsLiveUrl:secureUrl(cfg.hlsLiveUrl),hlsStatusUrl:secureUrl(cfg.hlsStatusUrl),
+    vinhetaEvery:Number.isInteger(cfg.vinhetaEvery)&&cfg.vinhetaEvery>=0&&cfg.vinhetaEvery<=20?cfg.vinhetaEvery:0,
     radioUrl:secureUrl(cfg.radioUrl),radioName:text(cfg.radioName),
     djAnchor:cfg.djAnchor==='agora'?'agora':(Number.isSafeInteger(cfg.djAnchor)?cfg.djAnchor:0),
     socials:Object.fromEntries(['facebook','instagram','youtube','twitter'].map(k=>[k,secureUrl(cfg.socials?.[k])]))
@@ -1996,6 +2072,7 @@ function cleanData(raw){
     })
   }
   for(const k of ['autodj','catalog','playlists','news','banners','sponsors'])out[k]=rows(raw[k]);
+  out.vinhetas=Array.isArray(raw.vinhetas)?rows(raw.vinhetas):[];
   out.catalog=out.catalog.filter(x=>['reportagem','filme','serie','desenho','podcast'].includes(x.type));
   out.schedule=Object.fromEntries(DAYS_ORDER.map(d=>[d,rows(raw.schedule[d]||[])]));
   return out;
@@ -2042,17 +2119,33 @@ const Grade = (() => {
   }
   function plan(data,ms,failed=new Set()) {
     const cfg=data.config;
+    const liveOk=!cfg.liveUntil||ms<cfg.liveUntil;
+    const hlsUrl=secureUrl(cfg.hlsLiveUrl);
+    const hlsKey='hls:'+hlsUrl+':'+(cfg.liveSerial||0);
+    if(hlsUrl&&liveOk&&((cfg.liveMode==='hls')||(cfg.liveMode==='auto'&&obsLiveOnline))&&!failed.has(hlsKey))
+      return {kind:'live',source:'hls',mediaUrl:hlsUrl,key:hlsKey,title:'Maranata TV Web',offset:0};
     const live=extractYoutubeId(cfg.youtubeLiveUrl), channel=extractChannelId(cfg.youtubeChannelId||cfg.youtubeLiveUrl);
     const liveKey='live:'+(live||channel)+':'+(cfg.liveSerial||0);
-    if(cfg.liveMode==='live'&&(!cfg.liveUntil||ms<cfg.liveUntil)&&(live||channel)&&!failed.has(liveKey))
-      return {kind:'live',key:liveKey,vid:live,channel,title:'Maranata TV Web',offset:0};
+    if(cfg.liveMode==='live'&&liveOk&&(live||channel)&&!failed.has(liveKey))
+      return {kind:'live',source:'youtube',key:liveKey,vid:live,channel,title:'Maranata TV Web',offset:0};
     const now=local(ms);
     for(const p of scheduled(data)){
       const offset=modulo(now.seconds-p.at,week);
       const key='grade:'+p.id+':'+p.vid+':'+(Math.floor(ms/1000)-offset);
-      if(offset<p.duration&&!failed.has(key))return {...p,kind:'grade',key,offset};
+      if(offset<p.duration&&!failed.has(key))return {...p,source:'youtube',kind:'grade',key,offset};
     }
-    const playlist=data.autodj.filter(p=>valid(p.duration)&&extractYoutubeId(p.youtube));
+    const baseDj=data.autodj.map(p=>({...p,_m:mediaSourceOf(p)})).filter(p=>valid(p.duration)&&p._m);
+    const vinhetas=(data.vinhetas||[]).map(v=>({...v,_m:mediaSourceOf(v)})).filter(v=>valid(v.duration)&&v._m);
+    const every=Number(cfg.vinhetaEvery)||0;
+    const playlist=[];
+    let vIdx=0;
+    baseDj.forEach((item,idx)=>{
+      playlist.push({...item,_kind:'dj'});
+      if(every>0&&vinhetas.length&&((idx+1)%every===0)){
+        const v=vinhetas[vIdx%vinhetas.length];vIdx++;
+        playlist.push({...v,_kind:'vinheta',_slot:idx});
+      }
+    });
     const length=playlist.reduce((s,p)=>s+p.duration,0);
     if(!length)return null;
     const anchor=Number(cfg.djAnchor)||0;
@@ -2064,10 +2157,10 @@ const Grade = (() => {
         const base=elapsed-offset;
         // Um vídeo bloqueado não deve prender o público numa tela preta.
         for(let j=0;j<playlist.length;j++){
-          const item=playlist[(i+j)%playlist.length], vid=extractYoutubeId(item.youtube);
-          const key='dj:'+p.id+':'+anchor+':'+base+':'+item.id+':'+vid;
-          if(!failed.has(key))return {...item,vid,key,kind:'dj',offset:j?offset%item.duration:offset,
-            backup:j>0,slotRemaining:p.duration-offset};
+          const item=playlist[(i+j)%playlist.length], m=item._m;
+          const key=(item._kind==='vinheta'?'vin:':'dj:')+p.id+':'+anchor+':'+base+':'+item.id+':'+(m.vid||m.mediaUrl);
+          if(!failed.has(key))return {...item,source:m.source,mediaUrl:m.mediaUrl,vid:m.vid,key,kind:item._kind,
+            offset:j?offset%item.duration:offset,backup:j>0,slotRemaining:p.duration-offset};
         }
         return null;
       }
@@ -2083,8 +2176,9 @@ const Grade = (() => {
       playlists: { title: "Playlists", sub: "Organize coleções e listas de reprodução" },
       noticias: { title: "Notícias", sub: "Publique comunicados e novidades da comunidade" },
       podcasts: { title: "Podcasts", sub: "Cadastre episódios de áudio e vídeo" },
-      transmissao: { title: "Transmissão", sub: "Configure o sinal Ao Vivo (YouTube) e a Rádio Web" },
-      autodj: { title: "Auto DJ 24h", sub: "Lista de vídeos em loop quando não estiver ao vivo" },
+      transmissao: { title: "Transmissão", sub: "Configure o sinal Ao Vivo (OBS / HLS ou YouTube) e a Rádio Web" },
+      autodj: { title: "Auto DJ 24h", sub: "Lista de vídeos em loop (YouTube ou MP4/HLS) quando não estiver ao vivo" },
+      vinhetas: { title: "Vinhetas da Emissora", sub: "Vídeos curtos (MP4 sem logo) inseridos automaticamente no Auto DJ" },
       anuncios: { title: "Anúncios", sub: "Banners rotativos exibidos no topo da página inicial" },
       programacao: { title: "Programação", sub: "Horários e programas por dia da semana" },
       patrocinadores: { title: "Patrocinadores", sub: "Igrejas, empresas e apoiadores da missão" },
@@ -2421,7 +2515,7 @@ function updateStrip(){
   box.hidden=!p;
   if(p){
     $('onAirName').textContent=p.title;
-    $('onAirMode').textContent=p.kind==='live'?'AO VIVO':p.kind==='grade'?'NA GRADE':'AUTO DJ';
+    $('onAirMode').textContent=p.kind==='live'?'AO VIVO':p.kind==='grade'?'NA GRADE':p.kind==='vinheta'?'VINHETA':'AUTO DJ';
     $('onAirClock').textContent=Grade.local(channelTime()).clock;
   }
   $('homeLiveBtn').classList.toggle('isLive',p?.kind==='live');
@@ -2434,9 +2528,9 @@ function updateStrip(){
 function updatePlayerLabels(p){
   const kind=p?.kind;
   $('liveModeLabel').parentElement.classList.toggle('broadcasting',kind==='live');
-  $('liveModeLabel').textContent=kind==='live'?'AO VIVO':kind==='grade'?'NA GRADE':p?'AUTO DJ':'MARANATA TV';
+  $('liveModeLabel').textContent=kind==='live'?'AO VIVO':kind==='grade'?'NA GRADE':kind==='vinheta'?'VINHETA':p?'AUTO DJ':'MARANATA TV';
   $('liveNowTitle').textContent=p?.title||'Maranata TV Web';
-  $('liveNowSub').textContent=kind==='live'?'Transmissão ao vivo pelo YouTube':kind==='grade'?p.day+' • '+p.time+' em Bagé'+(p.host?' • '+p.host:''):p?'Programação contínua • Horário de Bagé':'Consulte a grade da emissora.';
+  $('liveNowSub').textContent=kind==='live'?(p.source==='hls'?'Transmissão ao vivo • Sinal próprio Maranata TV':'Transmissão ao vivo pelo YouTube'):kind==='grade'?p.day+' • '+p.time+' em Bagé'+(p.host?' • '+p.host:''):kind==='vinheta'?'Vinheta oficial • Maranata TV Web':p?'Programação contínua • Horário de Bagé':'Consulte a grade da emissora.';
   $('progressBox').hidden=!p?.duration;
   if(p?.duration){
     $('progressTime').textContent=Grade.format(p.offset)+' / '+Grade.format(p.duration);
@@ -2485,6 +2579,7 @@ function pausarSinalAoVivo(){
   if(isPipActive)desativarTelaFlutuanteSemPausar();
 }
 function ativarSinalAoVivo(){
+  if(STATE.config.liveMode==='auto'&&STATE.config.hlsLiveUrl)checkObsLive();
   if(!onAir())return;
   if(!$('radioAudioEl').paused)pararRadioTotal();
   stopSignal();
@@ -2566,12 +2661,129 @@ function playerEvents(run){
     }
   }
 }
+async function mountHtml5Player(p,run){
+  const video=document.createElement('video');
+  video.id='mainPlayerVideo';
+  video.playsInline=true;
+  video.setAttribute('playsinline','');
+  video.preload='auto';
+  video.controls=false;
+  video.muted=tv.muted===true;
+  let hls=null,state=-1,destroyed=false;
+  const setState=s=>{
+    if(destroyed||run!==tv.run)return;
+    state=s;
+    if(s!==1)barraTv.atualizar(s);
+    if(s===1){
+      tv.waiting=false;tv.manualPause=false;
+      if(!tv.failed.size||tv.failed.size===1&&tv.failed.has(tv.ended))tvMessage('');
+      else tvMessage('A fonte anterior terminou ou ficou indisponível. A programação continua.');
+      alignPlayer(true);comandosTv(1);
+    }else if(s===2&&tv.ready&&!tv.waiting){
+      tv.manualPause=true;comandosTv(2);tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
+    }else if(s===0){
+      const old=tv.active;
+      if(old?.kind==='live')tv.ended=old.key;
+      const next=planNow();
+      if(next?.key!==old?.key){syncSignal();return}
+      if(old?.duration&&old.duration-next.offset<=2){
+        setTimeout(()=>{if(run===tv.run)syncSignal()},1100);
+      }else skipSlot(old?.key,'Transmissão encerrada. Retomando a programação.');
+    }
+  };
+  const wrapper={
+    getPlayerState:()=>state,
+    getCurrentTime:()=>Number.isFinite(video.currentTime)?video.currentTime:0,
+    seekTo(sec){try{if(Number.isFinite(sec)&&(!video.duration||sec<video.duration))video.currentTime=sec}catch{}},
+    playVideo(){
+      const pr=video.play();
+      if(pr&&pr.catch)pr.catch(()=>{
+        if(destroyed||run!==tv.run)return;
+        tv.waiting=true;comandosTv(-1);tvMessage('Toque em Assistir para iniciar o vídeo.');
+      });
+    },
+    pauseVideo(){try{video.pause()}catch{}},
+    mute(){video.muted=true},
+    unMute(){video.muted=false},
+    isMuted:()=>video.muted,
+    getVolume:()=>Math.round((video.volume||0)*100),
+    setVolume(v){video.volume=Math.max(0,Math.min(1,v/100))},
+    destroy(){
+      destroyed=true;
+      try{hls?.destroy()}catch{}
+      try{video.pause();video.removeAttribute('src');video.load()}catch{}
+    }
+  };
+  video.addEventListener('playing',()=>setState(1));
+  video.addEventListener('waiting',()=>setState(3));
+  video.addEventListener('pause',()=>{if(!video.ended)setState(2)});
+  video.addEventListener('ended',()=>setState(0));
+  video.addEventListener('error',()=>{
+    if(destroyed||run!==tv.run)return;
+    if(p.source==='hls'&&STATE.config.liveMode==='auto')obsLiveOnline=false;
+    skipSlot(tv.active?.key,'Sinal indisponível no momento. Retomando a programação.');
+  });
+  const onReady=()=>{
+    if(destroyed||run!==tv.run)return;
+    clearTimeout(tv.apiTimer);tv.ready=true;tv.unavailable=false;
+    if(p.duration&&p.offset>1)wrapper.seekTo(p.offset);
+    comandosTv();
+    if(!tv.manualPause)wrapper.playVideo();
+  };
+  $('playerIdle').hidden=true;
+  $('ytMount').replaceChildren(video);
+  tv.player=wrapper;
+  tv.apiTimer=setTimeout(()=>{
+    if(destroyed||run!==tv.run||tv.ready)return;
+    if(p.source==='hls'&&STATE.config.liveMode==='auto'){
+      obsLiveOnline=false;skipSlot(tv.active?.key,'Sinal OBS não respondeu. Retomando a programação.');return;
+    }
+    tv.unavailable=true;comandosTv(-1);tvMessage('O sinal de vídeo ainda não respondeu. Confira a conexão ou recarregue.',true);
+  },18000);
+  if(p.source==='hls'){
+    if(video.canPlayType('application/vnd.apple.mpegurl')){
+      video.src=p.mediaUrl;
+      video.addEventListener('loadedmetadata',onReady,{once:true});
+    }else{
+      const Hls=await getHlsLib();
+      if(destroyed||run!==tv.run)return;
+      if(!Hls.isSupported()){skipSlot(p.key,'Navegador sem suporte a HLS. Buscando outra fonte.');return}
+      hls=new Hls({enableWorker:true,lowLatencyMode:true,backBufferLength:30});
+      hls.loadSource(p.mediaUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED,onReady);
+      hls.on(Hls.Events.ERROR,(_,data)=>{
+        if(!data?.fatal||destroyed||run!==tv.run)return;
+        if(data.type===Hls.ErrorTypes.NETWORK_ERROR){
+          if(STATE.config.liveMode==='auto')obsLiveOnline=false;
+          skipSlot(tv.active?.key,'Transmissão OBS encerrada ou indisponível. Retomando a programação.');
+        }else if(data.type===Hls.ErrorTypes.MEDIA_ERROR){
+          hls.recoverMediaError();
+        }else{
+          skipSlot(tv.active?.key,'Erro ao reproduzir o sinal HLS. Retomando a programação.');
+        }
+      });
+    }
+  }else{
+    video.src=p.mediaUrl;
+    video.addEventListener('loadedmetadata',onReady,{once:true});
+  }
+}
 async function mountPlayer(p){
   releasePlayer();const run=tv.run;
   tv.unavailable=false;tv.lastSeek=0;
   showIdle('Carregando sinal…');
   if(tv.manualPause)tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
   else if(!tv.failed.size)tvMessage('');
+  if(p.source==='hls'||p.source==='mp4'){
+    try{await mountHtml5Player(p,run)}
+    catch(e){
+      if(run!==tv.run)return;
+      tv.unavailable=true;comandosTv(-1);showIdle('Não foi possível iniciar o player de vídeo.');
+      tvMessage('Confira o link do sinal e toque em Recarregar sinal.',true);
+    }
+    return;
+  }
   try{
     const Y=await getYoutube();
     if(run!==tv.run||!onAir())return;
@@ -2635,9 +2847,30 @@ function desativarTelaFlutuanteSemPausar(){
 }
 function restaurarDoPip(){desativarTelaFlutuanteSemPausar();irPara('live')}
 function previewDuration(which){
-  const url=$(which+'Url')?.value||'';
+  const url=($(which+'Url')?.value||'').trim();
+  if(isDirectVideoUrl(url)&&!isHlsUrl(url)){
+    const box=$(which+'Preview');box.hidden=false;
+    if(box.closePreview)box.closePreview();
+    box.textContent='Lendo duração do arquivo de vídeo…';
+    const v=document.createElement('video');
+    v.preload='metadata';v.muted=true;v.playsInline=true;v.style.cssText='width:100%;max-height:205px;border-radius:10px;background:#000';
+    let closed=false;
+    const close=()=>{closed=true;clearTimeout(tm);v.removeAttribute('src');v.load()};
+    const tm=setTimeout(()=>{if(!closed){close();box.textContent='Não foi possível ler a duração automaticamente. Digite manualmente (ex: 00:15).';}},12000);
+    box.closePreview=close;
+    v.onloadedmetadata=()=>{
+      if(closed)return;
+      clearTimeout(tm);
+      const n=Math.round(v.duration);
+      if(n>0&&n<=86400){$(which+'Duration').value=Grade.format(n);box.replaceChildren(v);showToast('Duração detectada: '+Grade.format(n));}
+      else box.textContent='Digite a duração manualmente (ex: 00:15).';
+    };
+    v.onerror=()=>{if(!closed){close();box.textContent='Não foi possível abrir o vídeo. Confira se o link HTTPS permite reprodução direta.';}};
+    v.src=secureUrl(url);
+    return;
+  }
   const vid=extractYoutubeId(url);
-  if(!vid)return showToast('Cole um link de vídeo válido do YouTube.');
+  if(!vid)return showToast('Cole um link válido do YouTube ou um vídeo direto HTTPS (.mp4 / .webm).');
   const box=$(which+'Preview');box.hidden=false;
   if(box.closePreview)box.closePreview();
   box.textContent='Buscando a duração do vídeo…';
@@ -3514,22 +3747,34 @@ async function fazerLogout(){
           + '</div></div>';
       }
       else if (tab === "transmissao") {
+        const curMode = (STATE.config.liveUntil && STATE.config.liveUntil <= channelTime() && (STATE.config.liveMode==='live'||STATE.config.liveMode==='hls')) ? 'autodj' : STATE.config.liveMode;
         area.innerHTML = '<div class="admin-section"><div class="card">'
-          + '<h3 style="margin-bottom:12px;">📡 Sinal de TV e Rádio</h3>'
+          + '<h3 style="margin-bottom:12px;">📡 Sinal de TV (OBS / HLS e YouTube)</h3>'
           + '<div class="form-group"><label class="form-label">Modo Principal do Player</label>'
-          + '<select id="admLiveMode" class="input"><option value="live"' + (STATE.config.liveMode === "live" && (!STATE.config.liveUntil||STATE.config.liveUntil>channelTime()) ? " selected" : "") + '>Ao Vivo (YouTube)</option><option value="autodj"' + (STATE.config.liveMode === "autodj" || (STATE.config.liveUntil&&STATE.config.liveUntil<=channelTime()) ? " selected" : "") + '>Grade e Auto DJ</option></select></div>'
-          + '<div class="form-group"><label class="form-label">Link da transmissão ao vivo no YouTube</label><input id="admLiveUrl" class="input" value="' + escapeHtml(STATE.config.youtubeLiveUrl) + '" placeholder="https://youtube.com/watch?v=..." /></div>'
+          + '<select id="admLiveMode" class="input">'
+          + '<option value="auto"' + (curMode === "auto" ? " selected" : "") + '>Automático: OBS ao vivo (sem logo) → volta pro Auto DJ</option>'
+          + '<option value="hls"' + (curMode === "hls" ? " selected" : "") + '>Ao Vivo: OBS / HLS (.m3u8 sem logo do YouTube)</option>'
+          + '<option value="live"' + (curMode === "live" ? " selected" : "") + '>Ao Vivo: YouTube</option>'
+          + '<option value="autodj"' + (curMode === "autodj" ? " selected" : "") + '>Grade e Auto DJ</option>'
+          + '</select></div>'
+          + '<div class="form-group"><label class="form-label">Link do Sinal OBS / HLS (.m3u8 — sem logo do YouTube)</label><input id="admHlsUrl" class="input" value="' + escapeHtml(STATE.config.hlsLiveUrl||"") + '" placeholder="https://seu-servidor/hls/stream.m3u8" />'
+          + '<p class="helper">Cole o link .m3u8 gerado pelo Owncast, MediaMTX, Cloudflare Stream ou servidor de Web TV. No modo Automático, assim que o Gabriel iniciar o OBS o site troca para esse sinal sozinho.</p></div>'
+          + '<div class="form-group"><label class="form-label">Link de Status do Servidor (opcional — ex: Owncast /api/status)</label><input id="admHlsStatusUrl" class="input" value="' + escapeHtml(STATE.config.hlsStatusUrl||"") + '" placeholder="https://seu-servidor/api/status" />'
+          + (STATE.config.hlsLiveUrl ? '<p class="helper" id="obsLiveStatusTag">' + (obsLiveOnline ? '🟢 Sinal OBS detectado AO VIVO' : '⚪ Sinal OBS offline no momento') + '</p>' : '') + '</div>'
+          + '<div class="form-group"><label class="form-label">Link da transmissão ao vivo no YouTube (alternativa)</label><input id="admLiveUrl" class="input" value="' + escapeHtml(STATE.config.youtubeLiveUrl) + '" placeholder="https://youtube.com/watch?v=..." /></div>'
           + '<div class="form-group"><label class="form-label">ID ou Link do Canal YouTube (UC...)</label><input id="admChannelId" class="input" value="' + escapeHtml(STATE.config.youtubeChannelId) + '" placeholder="Ex: UCxxxxxxxxxxxxxxxxxxxxxx" /></div>'
-          + '<p class="helper">Dê preferência ao link da live. Ele tem prioridade sobre o canal. Para vídeos gravados, use Programação ou Auto DJ.</p>' 
-          + '<div class="form-group"><label class="form-label" for="admLiveEnd">Voltar à grade às (opcional)</label><input type="time" id="admLiveEnd" class="input" value="' + (STATE.config.liveUntil>channelTime()?Grade.local(STATE.config.liveUntil).clock:'') + '" /><p class="helper">A live pode terminar mais cedo. No horário escolhido, todos voltam à grade, inclusive quem acabou de entrar. Se o horário já passou, vale para amanhã em Bagé.</p></div>' 
+          + '<div class="form-group"><label class="form-label" for="admLiveEnd">Voltar à grade às (opcional)</label><input type="time" id="admLiveEnd" class="input" value="' + (STATE.config.liveUntil>channelTime()?Grade.local(STATE.config.liveUntil).clock:'') + '" /><p class="helper">No horário escolhido, todos voltam à grade automaticamente.</p></div>'
           + '<div class="form-group"><label class="form-label">Nome da Rádio Web</label><input id="admRadioName" class="input" value="' + escapeHtml(STATE.config.radioName) + '" /></div>'
           + '<div class="form-group"><label class="form-label">Link do Stream da Rádio (MP3/AAC/Zeno)</label><input id="admRadioUrl" class="input" value="' + escapeHtml(STATE.config.radioUrl) + '" /></div>'
+          + '<div class="buttonRow">'
           + '<button class="btn-primary" onclick="admSaveTransmissao()">Salvar Transmissão</button>'
-          + (STATE.config.liveMode==='live'?'<button class="btn-secondary" style="margin-top:12px" onclick="endLive()">Encerrar live e voltar à grade</button>':'')
-          + '<p class="helper">Quando o YouTube informa que a live terminou, o player volta à grade. Encerre também a live aqui para que novos visitantes vejam a programação regular.</p>' 
+          + (STATE.config.hlsLiveUrl && curMode!=='hls' ? '<button class="btn-secondary" onclick="startObsNow()">🔴 Entrar Ao Vivo (OBS)</button>' : '')
+          + ((curMode==='live'||curMode==='hls') ? '<button class="btn-secondary" onclick="endLive()">⏹️ Encerrar live e voltar à grade</button>' : '')
+          + '</div>'
           + '</div></div>';
       }
       else if(tab==="autodj"){ area.innerHTML=formDJ(); }
+      else if(tab==="vinhetas"){ area.innerHTML=formVinhetas(); }
       else if (tab === "anuncios") {
         const list = STATE.banners || [];
         area.innerHTML = '<div class="admin-section">'
@@ -3642,13 +3887,17 @@ function admSaveTransmissao(){
   publish(s=>{
     const c=s.config;
     c.liveMode=readField('admLiveMode');
+    const hlsUrl=optionalUrl('admHlsUrl'),hlsStatus=optionalUrl('admHlsStatusUrl');
     const url=readField('admLiveUrl'),ch=readField('admChannelId');
     if(url&&!extractYoutubeId(url)&&!extractChannelId(url))invalid('Confira o link da transmissão do YouTube.');
     if(ch&&!extractChannelId(ch))invalid('Informe o ID do canal que começa com UC.');
+    c.hlsLiveUrl=hlsUrl;c.hlsStatusUrl=hlsStatus;
     c.youtubeLiveUrl=url;c.youtubeChannelId=extractChannelId(ch)||extractChannelId(url);
-    if(c.liveMode==='live'&&!extractYoutubeId(url)&&!c.youtubeChannelId)invalid('Informe o link da live ou selecione Grade e Auto DJ.');
+    if(c.liveMode==='hls'&&!hlsUrl)invalid('Informe o link .m3u8 do OBS / HLS para ativar o modo Ao Vivo OBS.');
+    if(c.liveMode==='auto'&&!hlsUrl)invalid('Informe o link .m3u8 do OBS / HLS para usar o modo Automático.');
+    if(c.liveMode==='live'&&!extractYoutubeId(url)&&!c.youtubeChannelId)invalid('Informe o link da live do YouTube ou selecione outro modo.');
     const stop=readField('admLiveEnd');
-    if(stop&&c.liveMode==='live'){
+    if(stop&&(c.liveMode==='live'||c.liveMode==='hls')){
       const [h,m]=stop.split(':').map(Number);
       const now=channelTime(),today=Grade.local(now).seconds%86400;
       let remain=h*3600+m*60-today;
@@ -3658,6 +3907,13 @@ function admSaveTransmissao(){
     c.liveSerial=newId();c.radioName=readField('admRadioName')||'Rádio Maranata Web';
     c.radioUrl=optionalUrl('admRadioUrl');
   },'Transmissão atualizada.');
+  setTimeout(checkObsLive,300);
+}
+function startObsNow(){
+  return publish(s=>{
+    if(!s.config.hlsLiveUrl)invalid('Cadastre primeiro o link .m3u8 do OBS.');
+    s.config.liveMode='hls';s.config.liveUntil=0;s.config.liveSerial=newId();
+  },'Sinal ao vivo do OBS colocado no ar!');
 }
 function endLive(){
   return publish(s=>{s.config.liveMode='autodj';s.config.liveUntil=0;s.config.liveSerial=newId()},'Grade e Auto DJ retomados.');
@@ -3672,14 +3928,83 @@ function durationFields(prefix){
 function admAddAutoDj(){
   const editing=$('admDjTitle').dataset.edit;
   publish(s=>{
-    const title=readField('admDjTitle'),youtube=readField('admDjUrl'),duration=Grade.duration(readField('admDjDuration'));
-    if(!title||!extractYoutubeId(youtube))invalid('Informe o título e o link de um vídeo do YouTube.');
+    const title=readField('admDjTitle'),rawUrl=readField('admDjUrl'),duration=Grade.duration(readField('admDjDuration'));
+    const direct=isDirectVideoUrl(rawUrl);
+    if(!title||(!extractYoutubeId(rawUrl)&&!direct))invalid('Informe o título e um link do YouTube ou vídeo direto HTTPS (.mp4 / .webm / .m3u8).');
     if(!duration)invalid('Informe a duração. Exemplo de cinco minutos e trinta segundos — 05:30.');
     if(!s.autodj.length)s.config.djAnchor='agora';
-    const item={id:editing||newId(),title,youtube,duration};
+    const item={id:editing||newId(),title,youtube:direct?'':rawUrl,url:direct?secureUrl(rawUrl):'',duration};
     if(editing)s.autodj=s.autodj.map(p=>p.id===editing?item:p);
     else s.autodj.push(item);
   },'Auto DJ atualizado.');
+}
+function admSaveVinhetaFreq(){
+  publish(s=>{
+    const v=Number(readField('admVinFreq'))||0;
+    s.config.vinhetaEvery=v>=0&&v<=20?v:0;
+  },'Frequência das vinhetas atualizada.');
+}
+function admAddVinheta(){
+  const editing=$('admVinTitle').dataset.edit;
+  publish(s=>{
+    const title=readField('admVinTitle'),rawUrl=readField('admVinUrl'),duration=Grade.duration(readField('admVinDuration'));
+    const direct=isDirectVideoUrl(rawUrl);
+    if(!title||(!direct&&!extractYoutubeId(rawUrl)))invalid('Informe o nome e o link da vinheta (.mp4 / .webm sem logo ou YouTube).');
+    if(!duration)invalid('Informe a duração da vinheta (ex: 00:10 para 10 segundos).');
+    if(!Array.isArray(s.vinhetas))s.vinhetas=[];
+    const item={id:editing||newId(),title,url:direct?secureUrl(rawUrl):'',youtube:direct?'':rawUrl,duration};
+    if(editing)s.vinhetas=s.vinhetas.map(p=>p.id===editing?item:p);
+    else s.vinhetas.push(item);
+  },'Vinheta salva!');
+}
+function admDelVinheta(id){return removeItem('vinhetas',id)}
+function moveVinheta(i,delta){
+  publish(s=>{
+    if(!s.vinhetas[i+delta])invalid('Não há outra vinheta nessa posição.');
+    const [p]=s.vinhetas.splice(i,1);s.vinhetas.splice(i+delta,0,p);
+  },'Ordem das vinhetas atualizada.');
+}
+function editVinheta(i){
+  const p=(STATE.vinhetas||[])[i];if(!p)return;
+  clearDuration('admVin');
+  $('admVinTitle').value=p.title;$('admVinTitle').dataset.edit=p.id;
+  $('admVinUrl').value=p.url||p.youtube||'';$('admVinDuration').value=p.duration?Grade.format(p.duration):'';
+  $('vinHeading').textContent='Editar vinheta';$('saveVin').textContent='Salvar alterações';$('cancelVin').hidden=false;
+  $('adminContentArea').scrollTop=0;$('admVinTitle').focus();
+}
+function formVinhetas(){
+  const list=STATE.vinhetas||[];
+  const freq=Number(STATE.config.vinhetaEvery)||0;
+  return `<div class="admin-section">
+    <div class="card">
+      <h3 style="margin-bottom:8px;">✨ Inserção Automática no Auto DJ</h3>
+      <p class="helper">As vinhetas entram sozinhas entre os vídeos do Auto DJ (em sincronia para todos os espectadores). Usando links diretos <strong>.mp4</strong>, elas tocam sem marca nenhuma do YouTube.</p>
+      <div class="form-group"><label class="form-label" for="admVinFreq">Tocar uma vinheta:</label>
+        <select id="admVinFreq" class="input" onchange="admSaveVinhetaFreq()">
+          <option value="0"${freq===0?' selected':''}>Desativado</option>
+          <option value="1"${freq===1?' selected':''}>A cada 1 vídeo</option>
+          <option value="2"${freq===2?' selected':''}>A cada 2 vídeos</option>
+          <option value="3"${freq===3?' selected':''}>A cada 3 vídeos</option>
+          <option value="5"${freq===5?' selected':''}>A cada 5 vídeos</option>
+        </select>
+      </div>
+    </div>
+    <div class="card">
+      <h3 id="vinHeading">Nova Vinheta</h3>
+      <div class="form-group"><label class="form-label" for="admVinTitle">Nome da Vinheta</label><input id="admVinTitle" class="input" placeholder="Ex: Vinheta Maranata TV 10s" /></div>
+      <div class="form-group"><label class="form-label" for="admVinUrl">Link do Vídeo (.mp4 / .webm sem logo ou YouTube)</label><input id="admVinUrl" class="input" placeholder="https://.../vinheta.mp4" oninput="clearDuration('admVin')" /></div>
+      ${durationFields('admVin')}
+      <div class="buttonRow"><button class="btn-primary" onclick="admAddVinheta()" id="saveVin">Adicionar Vinheta</button>
+      <button class="btn-secondary" id="cancelVin" onclick="abrirAbaAdmin('vinhetas')" hidden>Cancelar</button></div>
+    </div>
+    <div class="card"><div class="rowTitle"><h3>Vinhetas cadastradas (${list.length})</h3></div>
+      ${!list.length?'<p class="helper">Nenhuma vinheta cadastrada ainda. Adicione a primeira acima.</p>':list.map((p,i)=>`
+      <div class="admin-list-item listMedia"><div class="admin-list-info"><div class="admin-list-title">${i+1}. ${escapeHtml(p.title)}</div>
+        <div class="admin-list-sub">${p.url?'🎬 MP4/Próprio (sem logo)':'▶️ YouTube'} • ${p.duration?Grade.format(p.duration):'Sem duração'}</div></div>
+        <div class="buttonRow"><button class="btn-secondary" aria-label="Mover para cima" onclick="moveVinheta(${i},-1)" ${i===0?'disabled':''}>↑</button>
+        <button class="btn-secondary" aria-label="Mover para baixo" onclick="moveVinheta(${i},1)" ${i===list.length-1?'disabled':''}>↓</button>
+        <button class="btn-secondary" onclick="editVinheta(${i})">Editar</button><button class="btn-danger" onclick="admDelVinheta('${p.id}')">Excluir</button></div></div>`).join('')}
+    </div></div>`;
 }
 function moveDJ(i,delta){
   publish(s=>{
@@ -3697,7 +4022,7 @@ function formDJ(){
     <h3 id="djHeading">Adicionar ao Auto DJ</h3>
     <p class="helper">A lista se repete entre os programas. Todos acompanham o mesmo ponto da sequência.</p>
     <div class="form-group"><label class="form-label" for="admDjTitle">Título</label><input id="admDjTitle" class="input" placeholder="Nome do vídeo" /></div>
-    <div class="form-group"><label class="form-label" for="admDjUrl">Link do YouTube</label><input id="admDjUrl" class="input" placeholder="https://youtu.be/…" oninput="clearDuration('admDj')" /></div>
+    <div class="form-group"><label class="form-label" for="admDjUrl">Link do YouTube ou Vídeo Direto (.mp4 / .m3u8)</label><input id="admDjUrl" class="input" placeholder="https://youtu.be/… ou https://.../video.mp4" oninput="clearDuration('admDj')" /></div>
     ${durationFields('admDj')}
     <div class="buttonRow"><button class="btn-primary" onclick="admAddAutoDj()" id="saveDJ">Adicionar à lista</button>
     <button class="btn-secondary" id="cancelDJ" onclick="abrirAbaAdmin('autodj')" hidden>Cancelar</button></div></div>
@@ -3718,7 +4043,7 @@ function editDJ(i){
   const p=STATE.autodj[i];
   clearDuration('admDj');
   $('admDjTitle').value=p.title;$('admDjTitle').dataset.edit=p.id;
-  $('admDjUrl').value=p.youtube;$('admDjDuration').value=p.duration?Grade.format(p.duration):'';
+  $('admDjUrl').value=p.url||p.youtube||'';$('admDjDuration').value=p.duration?Grade.format(p.duration):'';
   $('djHeading').textContent='Editar vídeo';$('saveDJ').textContent='Salvar alterações';$('cancelDJ').hidden=false;
   $('adminContentArea').scrollTop=0;$('admDjTitle').focus();
 }
@@ -4103,7 +4428,7 @@ async function exportarIndexHtml(download){
       initRadioEvents();
       renderChannel();
       initSupabase();
-      setInterval(()=>{if(!document.hidden)updateStrip()},5000);
+      setInterval(()=>{if(!document.hidden)updateStrip()},5000);startObsProbe();
       document.querySelector('.brand').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();irPara('home')}});
       carregarClimaBage();
       setInterval(()=>{if(!document.hidden)carregarClimaBage()},900000);
