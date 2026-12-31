@@ -3938,6 +3938,61 @@ function admAddAutoDj(){
     else s.autodj.push(item);
   },'Auto DJ atualizado.');
 }
+const MEDIA_BUCKET='maranata-midia';
+function readLocalVideoDuration(file){
+  return new Promise(resolve=>{
+    const v=document.createElement('video'),objUrl=URL.createObjectURL(file);
+    const done=sec=>{clearTimeout(t);URL.revokeObjectURL(objUrl);v.removeAttribute('src');resolve(sec||0)};
+    const t=setTimeout(()=>done(0),8000);
+    v.preload='metadata';v.muted=true;v.playsInline=true;
+    v.onloadedmetadata=()=>done(Number.isFinite(v.duration)?Math.round(v.duration):0);
+    v.onerror=()=>done(0);
+    v.src=objUrl;
+  });
+}
+async function uploadMidiaDireta(prefix,folder,ev){
+  const input=ev.target,file=input.files?.[0];
+  if(!file)return;
+  const statusEl=$(prefix+'UploadStatus');
+  if(!supabaseClient||!isAdminUser(currentUser)){
+    showToast('Entre como administrador para enviar arquivos.');input.value='';return;
+  }
+  if(file.size>50*1024*1024){
+    showToast('Arquivo acima de 50 MB. Comprima o vídeo ou use link externo (R2/YouTube).');input.value='';return;
+  }
+  const titleEl=$(prefix+'Title'),urlEl=$(prefix+'Url'),durEl=$(prefix+'Duration');
+  if(titleEl&&!titleEl.value.trim()){
+    titleEl.value=file.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  }
+  if(statusEl){statusEl.hidden=false;statusEl.textContent='⏳ Lendo duração e enviando vídeo ('+(file.size/1048576).toFixed(1)+' MB)…';}
+  input.disabled=true;
+  try{
+    const dur=await readLocalVideoDuration(file);
+    if(dur>0&&dur<=86400&&durEl)durEl.value=Grade.format(dur);
+    const ext=(file.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+    const path=folder+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+    const {error}=await supabaseClient.storage.from(MEDIA_BUCKET).upload(path,file,{
+      contentType:file.type||'video/mp4',cacheControl:'3600',upsert:false
+    });
+    if(error)throw error;
+    const {data}=supabaseClient.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+    if(!data?.publicUrl)throw Error('Link público não retornado.');
+    if(urlEl)urlEl.value=data.publicUrl;
+    if(statusEl)statusEl.textContent='✅ Vídeo enviado! Confira o título e toque em salvar abaixo.';
+    showToast('Vídeo enviado com sucesso!');
+  }catch(e){
+    const msg=String(e?.message||e||'');
+    if(/bucket|not found|row-level|policy|403|404/i.test(msg)){
+      if(statusEl)statusEl.textContent='⚠️ Falta criar o bucket público "maranata-midia" no Supabase Storage (passo único).';
+      showToast('Crie o bucket público "maranata-midia" no Supabase Storage.');
+    }else{
+      if(statusEl)statusEl.textContent='❌ Erro ao enviar: '+msg;
+      showToast('Não foi possível enviar o vídeo.');
+    }
+  }finally{
+    input.disabled=false;input.value='';
+  }
+}
 function admSaveVinhetaFreq(){
   publish(s=>{
     const v=Number(readField('admVinFreq'))||0;
@@ -3992,7 +4047,10 @@ function formVinhetas(){
     <div class="card">
       <h3 id="vinHeading">Nova Vinheta</h3>
       <div class="form-group"><label class="form-label" for="admVinTitle">Nome da Vinheta</label><input id="admVinTitle" class="input" placeholder="Ex: Vinheta Maranata TV 10s" /></div>
-      <div class="form-group"><label class="form-label" for="admVinUrl">Link do Vídeo (.mp4 / .webm sem logo ou YouTube)</label><input id="admVinUrl" class="input" placeholder="https://.../vinheta.mp4" oninput="clearDuration('admVin')" /></div>
+      <div class="form-group"><label class="form-label" for="admVinFile">📤 Enviar vinheta do aparelho (.mp4 / .webm — até 50 MB)</label>
+        <input type="file" id="admVinFile" accept="video/mp4,video/webm,video/quicktime" class="input" onchange="uploadMidiaDireta('admVin','vinhetas',event)" />
+        <p class="helper" id="admVinUploadStatus" hidden></p></div>
+      <div class="form-group"><label class="form-label" for="admVinUrl">Ou cole o link do vídeo (.mp4 / .webm sem logo ou YouTube)</label><input id="admVinUrl" class="input" placeholder="https://.../vinheta.mp4" oninput="clearDuration('admVin')" /></div>
       ${durationFields('admVin')}
       <div class="buttonRow"><button class="btn-primary" onclick="admAddVinheta()" id="saveVin">Adicionar Vinheta</button>
       <button class="btn-secondary" id="cancelVin" onclick="abrirAbaAdmin('vinhetas')" hidden>Cancelar</button></div>
@@ -4022,7 +4080,10 @@ function formDJ(){
     <h3 id="djHeading">Adicionar ao Auto DJ</h3>
     <p class="helper">A lista se repete entre os programas. Todos acompanham o mesmo ponto da sequência.</p>
     <div class="form-group"><label class="form-label" for="admDjTitle">Título</label><input id="admDjTitle" class="input" placeholder="Nome do vídeo" /></div>
-    <div class="form-group"><label class="form-label" for="admDjUrl">Link do YouTube ou Vídeo Direto (.mp4 / .m3u8)</label><input id="admDjUrl" class="input" placeholder="https://youtu.be/… ou https://.../video.mp4" oninput="clearDuration('admDj')" /></div>
+    <div class="form-group"><label class="form-label" for="admDjFile">📤 Enviar vídeo direto do aparelho (.mp4 / .webm — sem logo, até 50 MB)</label>
+      <input type="file" id="admDjFile" accept="video/mp4,video/webm,video/quicktime" class="input" onchange="uploadMidiaDireta('admDj','autodj',event)" />
+      <p class="helper" id="admDjUploadStatus" hidden></p></div>
+    <div class="form-group"><label class="form-label" for="admDjUrl">Ou cole o link do YouTube / vídeo direto (.mp4 / .m3u8)</label><input id="admDjUrl" class="input" placeholder="https://youtu.be/… ou https://.../video.mp4" oninput="clearDuration('admDj')" /></div>
     ${durationFields('admDj')}
     <div class="buttonRow"><button class="btn-primary" onclick="admAddAutoDj()" id="saveDJ">Adicionar à lista</button>
     <button class="btn-secondary" id="cancelDJ" onclick="abrirAbaAdmin('autodj')" hidden>Cancelar</button></div></div>
