@@ -274,8 +274,9 @@ async function fetchSingleFeed(feed) {
 
       const rawDesc = extractTag(block, "description");
       const rawEncoded = extractTag(block, "content:encoded");
-      const cleanDesc = stripHtmlTags(rawDesc).replace(/Leia mais.*$/i, "").trim();
-      const cleanFull = stripHtmlTags(rawEncoded || rawDesc).replace(/The post .* appeared first on .*$/i, "").trim();
+      const stripPromo = s => s.replace(/📲?\s*Acesse o canal do g1[^.!?\n]*/gi, "").replace(/Leia mais.*$/i, "").replace(/The post .* appeared first on .*$/i, "").replace(/\s+/g, " ").trim();
+      const cleanDesc = stripPromo(stripHtmlTags(rawDesc));
+      const cleanFull = stripPromo(stripHtmlTags(rawEncoded || rawDesc));
       if (NEWS_BLOCK_RE.test(cleanDesc.slice(0, 260))) continue;
 
       let image = extractImageFromItem(block);
@@ -315,48 +316,57 @@ async function fetchSingleFeed(feed) {
 }
 
 async function maybeRewriteWithGemini(items, apiKey) {
-  if (!apiKey || !items.length) return items;
+  const key = String(apiKey || "").trim();
+  if (!key || !items.length) return { count: 0, status: key ? "empty" : "no_key" };
   try {
     const sample = items.slice(0, 8).map((it, idx) => ({
       idx,
       title: it.title,
       source: it.source,
-      text: it.summary,
+      text: (it.content || it.summary || "").slice(0, 480),
     }));
     const prompt =
       "Você é redator da Maranata TV Web (TV cristã comunitária de Bagé, RS). " +
-      "Para cada notícia no JSON abaixo, escreva um resumo jornalístico próprio, respeitoso e objetivo em português do Brasil (2 parágrafos curtos, máximo 420 caracteres no total), sem inventar fatos. " +
+      "Para cada notícia no JSON abaixo, redija uma nota jornalística própria, clara, respeitosa e objetiva em português do Brasil (2 parágrafos curtos separados por \\n\\n, entre 220 e 450 caracteres no total), sem inventar fatos e sem incluir links ou convites de WhatsApp. " +
       "Retorne SOMENTE um array JSON com objetos {idx, content}.\n\n" +
       JSON.stringify(sample);
 
     const ctrl = new AbortController();
-    const tm = setTimeout(() => ctrl.abort(), 8000);
+    const tm = setTimeout(() => ctrl.abort(), 15000);
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         signal: ctrl.signal,
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.3,
+            thinkingConfig: { thinkingBudget: 0 },
+          },
         }),
       }
     );
     clearTimeout(tm);
-    if (!res.ok) return items;
+    if (!res.ok) return { count: 0, status: "http_" + res.status };
     const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const rawText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^```json\s*|```$/gi, "").trim();
     const parsed = JSON.parse(rawText);
+    let count = 0;
     if (Array.isArray(parsed)) {
       for (const row of parsed) {
         if (typeof row?.idx === "number" && typeof row?.content === "string" && items[row.idx]) {
-          items[row.idx].content = row.content.trim() + `\n\nFonte: ${items[row.idx].source}`;
+          items[row.idx].content = row.content.trim() + `\n\nRedação automática • Fonte: ${items[row.idx].source}`;
+          count++;
         }
       }
     }
-  } catch {}
-  return items;
+    return { count, status: count > 0 ? "ok" : "empty_parse" };
+  } catch (e) {
+    return { count: 0, status: e?.name === "AbortError" ? "timeout" : "err" };
+  }
 }
 
 async function buildAutoNewsPayload(env) {
@@ -371,10 +381,12 @@ async function buildAutoNewsPayload(env) {
     deduped.push(item);
     if (deduped.length >= 16) break;
   }
-  await maybeRewriteWithGemini(deduped, env?.GEMINI_API_KEY);
+  const ai = await maybeRewriteWithGemini(deduped, env?.GEMINI_API_KEY);
   const cleanItems = deduped.map(({ _ts, ...rest }) => rest);
   return {
     ok: true,
+    aiStatus: ai.status,
+    aiRewritten: ai.count,
     updatedAt: new Date().toISOString(),
     items: cleanItems,
   };
