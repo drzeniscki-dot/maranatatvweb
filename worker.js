@@ -317,56 +317,64 @@ async function fetchSingleFeed(feed) {
 
 async function maybeRewriteWithGemini(items, apiKey) {
   const key = String(apiKey || "").trim();
-  if (!key || !items.length) return { count: 0, status: key ? "empty" : "no_key" };
-  try {
-    const sample = items.slice(0, 8).map((it, idx) => ({
-      idx,
-      title: it.title,
-      source: it.source,
-      text: (it.content || it.summary || "").slice(0, 480),
-    }));
-    const prompt =
-      "Você é redator da Maranata TV Web (TV cristã comunitária de Bagé, RS). " +
-      "Para cada notícia no JSON abaixo, redija uma nota jornalística própria, clara, respeitosa e objetiva em português do Brasil (2 parágrafos curtos separados por \\n\\n, entre 220 e 450 caracteres no total), sem inventar fatos e sem incluir links ou convites de WhatsApp. " +
-      "Retorne SOMENTE um array JSON com objetos {idx, content}.\n\n" +
-      JSON.stringify(sample);
+  if (!key || !items.length) return { count: 0, status: key ? "empty" : "no_key", model: "" };
+  const sample = items.slice(0, 8).map((it, idx) => ({
+    idx,
+    title: it.title,
+    source: it.source,
+    text: (it.content || it.summary || "").slice(0, 480),
+  }));
+  const prompt =
+    "Você é redator da Maranata TV Web (TV cristã comunitária de Bagé, RS). " +
+    "Para cada notícia no JSON abaixo, redija uma nota jornalística própria, clara, respeitosa e objetiva em português do Brasil (2 parágrafos curtos separados por \\n\\n, entre 220 e 450 caracteres no total), sem inventar fatos e sem incluir links ou convites de WhatsApp. " +
+    "Retorne SOMENTE um array JSON com objetos {idx, content}.\n\n" +
+    JSON.stringify(sample);
 
-    const ctrl = new AbortController();
-    const tm = setTimeout(() => ctrl.abort(), 15000);
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.3,
-            thinkingConfig: { thinkingBudget: 0 },
-          },
-        }),
+  const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-helium"];
+  let lastStatus = "err";
+  for (const model of models) {
+    try {
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 14000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          signal: ctrl.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.3,
+            },
+          }),
+        }
+      );
+      clearTimeout(tm);
+      if (!res.ok) {
+        lastStatus = `${model}:http_${res.status}`;
+        continue;
       }
-    );
-    clearTimeout(tm);
-    if (!res.ok) return { count: 0, status: "http_" + res.status };
-    const data = await res.json();
-    const rawText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^```json\s*|```$/gi, "").trim();
-    const parsed = JSON.parse(rawText);
-    let count = 0;
-    if (Array.isArray(parsed)) {
-      for (const row of parsed) {
-        if (typeof row?.idx === "number" && typeof row?.content === "string" && items[row.idx]) {
-          items[row.idx].content = row.content.trim() + `\n\nRedação automática • Fonte: ${items[row.idx].source}`;
-          count++;
+      const data = await res.json();
+      const rawText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || "").replace(/^```json\s*|```$/gi, "").trim();
+      const parsed = JSON.parse(rawText);
+      let count = 0;
+      if (Array.isArray(parsed)) {
+        for (const row of parsed) {
+          if (typeof row?.idx === "number" && typeof row?.content === "string" && items[row.idx]) {
+            items[row.idx].content = row.content.trim() + `\n\nRedação Maranata • Fonte: ${items[row.idx].source}`;
+            count++;
+          }
         }
       }
+      if (count > 0) return { count, status: "ok", model };
+      lastStatus = `${model}:empty_parse`;
+    } catch (e) {
+      lastStatus = `${model}:${e?.name === "AbortError" ? "timeout" : "err"}`;
     }
-    return { count, status: count > 0 ? "ok" : "empty_parse" };
-  } catch (e) {
-    return { count: 0, status: e?.name === "AbortError" ? "timeout" : "err" };
   }
+  return { count: 0, status: lastStatus, model: "" };
 }
 
 async function buildAutoNewsPayload(env) {
@@ -386,6 +394,7 @@ async function buildAutoNewsPayload(env) {
   return {
     ok: true,
     aiStatus: ai.status,
+    aiModel: ai.model,
     aiRewritten: ai.count,
     updatedAt: new Date().toISOString(),
     items: cleanItems,
