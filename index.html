@@ -4055,8 +4055,9 @@ function previewDuration(which){
             listEl.hidden = empty;
             if (listEl.previousElementSibling) listEl.previousElementSibling.hidden = empty;
           }
+          tentarAbrirNoticiaDaUrl(true);
         }
-      } catch {}
+      } catch { tentarAbrirNoticiaDaUrl(true); }
     }
     function renderizarNoticiasHome() {
       const el = document.getElementById("homeNewsList");
@@ -4418,14 +4419,28 @@ function previewDuration(which){
       }).join("");
     }
     let NOTICIA_ATUAL = null;
+    let PENDING_NEWS_ID = new URLSearchParams(location.search).get("noticia") || "";
+    function tentarAbrirNoticiaDaUrl(fallbackToNewsPage = false) {
+      if (!PENDING_NEWS_ID) return;
+      const found = todasNoticias().find(x => x.id === PENDING_NEWS_ID);
+      if (found) {
+        const id = PENDING_NEWS_ID;
+        PENDING_NEWS_ID = "";
+        irPara("news");
+        abrirLeitorNoticia(id);
+      } else if (fallbackToNewsPage) {
+        PENDING_NEWS_ID = "";
+        irPara("news");
+      }
+    }
     async function compartilharNoticiaAtual() {
       const n = NOTICIA_ATUAL;
       if (!n) return;
-      const siteUrl = location.origin + location.pathname;
-      const texto = (n.title || "Notícia") + (n.summary ? "\n\n" + n.summary : "") + "\n\nVeja mais na Maranata TV Web: " + siteUrl;
+      const shareUrl = location.origin + location.pathname + "?noticia=" + encodeURIComponent(n.id);
+      const texto = (n.title || "Notícia") + (n.summary ? "\n\n" + n.summary : "") + "\n\nLeia na Maranata TV Web: " + shareUrl;
       if (navigator.share) {
         try {
-          await navigator.share({ title: n.title || "Maranata TV Web", text: (n.title || "") + " — Maranata TV Web", url: siteUrl });
+          await navigator.share({ title: n.title || "Maranata TV Web", text: (n.title || "") + " — Maranata TV Web", url: shareUrl });
           return;
         } catch (e) {
           if (e && e.name === "AbortError") return;
@@ -4433,7 +4448,7 @@ function previewDuration(which){
       }
       try {
         await navigator.clipboard.writeText(texto);
-        showToast("Notícia copiada para compartilhar!");
+        showToast("Link da notícia copiado!");
       } catch {
         showToast("Copie o link do site para compartilhar.");
       }
@@ -4530,6 +4545,7 @@ function storePublic(){
 function renderChannel(){
   renderizarTudo();
   if(currentView==='news')renderizarNoticiasPagina();
+  if(typeof tentarAbrirNoticiaDaUrl==='function')tentarAbrirNoticiaDaUrl(false);
   if(currentView==='schedule')renderizarGradePagina();
   if(currentView==='catalog')renderizarCatalogo();
   if($('radioAudioEl').paused) $('radioStationTitle').textContent=STATE.config.radioName||'Rádio Maranata Web';
