@@ -1412,7 +1412,11 @@
     #playerIdle{position:absolute;inset:0;display:grid;gap:12px;place-content:center;justify-items:center;color:#c7dcff;text-align:center;font-size:.9rem;padding:12px}
     #idleLogo{width:75px;max-height:80px;object-fit:contain}
     .schedule-item.now{border-color:#377aff}
-    .schedule-item.now .schedule-time::after{content:' • No ar';font-size:.78rem;display:block}
+    .schedule-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:700;vertical-align:middle;white-space:nowrap}
+    .schedule-badge.current{background:#dc2626;color:#fff}
+    .schedule-badge.next{background:rgba(37,99,235,.15);color:#93c5fd}
+    [data-theme="light"] .schedule-badge.next{color:#1d4ed8}
+    .schedule-badge.repeat{background:rgba(148,163,184,.12);color:var(--text-muted)}
     .toast{opacity:0;pointer-events:none;width:max-content;border-radius:16px;max-width:min(480px,90vw);overflow-wrap:anywhere}
     .toast.show{opacity:1}
     .banner-fallback{padding-bottom:30px;min-height:158px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
@@ -2925,6 +2929,13 @@ const Grade = (() => {
 
     const playlist=buildDjPlaylist(data);
     const totalLen=playlist.reduce((s,p)=>s+p.duration,0);
+    // Mesmo vídeo por ID do YouTube ou URL direta. Títulos iguais podem ser episódios diferentes.
+    const firstShowing=new Map();
+    function recordShowing(media,sec){
+      const key=media?.vid||media?.mediaUrl;
+      if(key && sec>=0)firstShowing.set(key,Math.min(sec,firstShowing.get(key)??Infinity));
+      return key;
+    }
     const djEntries=[];
     if(totalLen>0){
       const dayDelta=dayIdx-DAYS_ORDER.indexOf(now.day);
@@ -2933,6 +2944,20 @@ const Grade = (() => {
       const anchor=Number(data.config?.djAnchor)||0;
       let cursorSec=windowStartSec;
       const elapsedAtStart=Math.floor((startOfDayMs+cursorSec*1000-anchor)/1000);
+      // Os blocos encerrados saem da lista de hoje. Encontre a primeira sessão do dia
+      // por ciclo, sem percorrer todos os horários desde a meia-noite.
+      let slot=windowStartSec-elapsedAtStart;
+      for(const item of playlist){
+        if(item._kind==='dj'){
+          let first=slot<0?modulo(slot,totalLen):slot;
+          for(const f of fixed){
+            if(f._sec>first)break;
+            if(first<f._end)first+=Math.ceil((f._end-first)/totalLen)*totalLen;
+          }
+          if(first<windowStartSec)recordShowing(item._m,first);
+        }
+        slot+=item.duration;
+      }
       let off=modulo(elapsedAtStart,totalLen);
       let idx=0;
       for(let i=0;i<playlist.length;i++){
@@ -2954,6 +2979,7 @@ const Grade = (() => {
             djEntries.push({
               id:'dj-'+item.id+'-'+Math.floor(blockStartSec),
               itemId:item.id,
+              _mediaKey:recordShowing(item._m,blockStartSec),
               title:item.title||'Programação Maranata TV',
               host:'Programação Contínua (Auto DJ)',
               duration:item.duration,
@@ -2973,6 +2999,7 @@ const Grade = (() => {
       ...fixed.map(f=>({
         id:f.id,
         itemId:f.id,
+        _mediaKey:valid(f.duration)?recordShowing(mediaSourceOf(f),f._sec):null,
         title:f.title,
         host:f.host||'Maranata TV',
         duration:f.duration||0,
@@ -2986,6 +3013,7 @@ const Grade = (() => {
       })),
       ...djEntries
     ].sort((a,b)=>a._sec-b._sec);
+    for(const it of merged)it._isRepeat=Boolean(it._mediaKey && it._sec>firstShowing.get(it._mediaKey));
     return merged;
   }
   return {local,duration,format,valid,conflict,plan,timeline};
@@ -3366,22 +3394,21 @@ function getYoutube(){
   return tv.api;
 }
 function onAir(){return currentView==='live'||isPipActive}
-function planNow(){return Grade.plan(STATE,channelTime(),tv.failed)}
+function planNow(ms=channelTime()){return Grade.plan(STATE,ms,tv.failed)}
 function updateStrip(){
-  const p=planNow();
+  const nowMs=channelTime();
+  const p=planNow(nowMs);
   const box=$('onAirStrip');
   box.hidden=!p;
   if(p){
     $('onAirName').textContent=p.title;
     $('onAirMode').textContent=p.kind==='live'?'AO VIVO':p.kind==='grade'?'NA GRADE':p.kind==='vinheta'?'VINHETA':'AUTO DJ';
-    $('onAirClock').textContent=Grade.local(channelTime()).clock;
+    $('onAirClock').textContent=Grade.local(nowMs).clock;
   }
   $('homeLiveBtn').classList.toggle('isLive',p?.kind==='live');
   const first=$('homeLiveText');
   first.textContent=p?.kind==='live'?'Ao vivo':'Assistir TV';
-  if(currentView==='schedule'){
-    $('scheduleList').querySelectorAll('[data-program]').forEach(row=>row.classList.toggle('now',(p?.kind==='grade'||p?.kind==='dj')&&row.dataset.program===p.id));
-  }
+  if(currentView==='schedule')renderizarListaGrade(p,nowMs);
 }
 function updatePlayerLabels(p){
   const kind=p?.kind;
@@ -4297,37 +4324,40 @@ function previewDuration(which){
         + '</div></div>'
       ).join("");
     }
+    let ultimaListaGrade = '';
     function renderizarGradePagina() {
       const tabs = document.getElementById("scheduleDayTabs");
       tabs.innerHTML = DAYS_ORDER.map(day =>
         '<button class="day-tab ' + (day === currentScheduleDay ? "active" : "") + '" onclick="selecionarDiaGrade(\'' + day + '\')">' + day + '</button>'
       ).join("");
       const currentTab=tabs.querySelector('.active');if(currentTab)tabs.scrollLeft=Math.max(0,currentTab.offsetLeft-tabs.offsetLeft-50);
+      updateStrip();
+    }
+    function renderizarListaGrade(p, nowMs) {
       const listEl = document.getElementById("scheduleList");
-      const nowMs = channelTime();
+      const now = Grade.local(nowMs);
       const items = Grade.timeline(STATE, currentScheduleDay, nowMs);
-      if (items.length === 0) {
-        listEl.innerHTML = '<div class="card" style="text-align:center;color:var(--text-muted);">Nenhum programa agendado ou no Auto DJ para este dia.</div>';
-        return;
-      }
-      let nextMarked = false;
-      listEl.innerHTML = items.map(it => {
-        const isNow = Boolean(it._isNow);
-        const isNext = !isNow && !nextMarked && (items.some(x=>x._isNow) || (Grade.local(nowMs).day===currentScheduleDay && it._sec>=((Grade.local(nowMs).seconds)%86400)));
-        if(isNext) nextMarked = true;
+      // A mesma mídia pode ter várias sessões. Só o horário ativo do sinal recebe destaque.
+      const current = items.find(it => it._isNow && it._kind === p?.kind && it.itemId === p.id);
+      const next = now.day === currentScheduleDay ? items.find(it => it._sec > now.seconds % 86400) : null;
+      const html = items.map(it => {
+        const isNow = it === current;
         const badge = isNow
-          ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#dc2626;color:#fff;font-size:.72rem;font-weight:700;vertical-align:middle;">NO AR AGORA</span>'
-          : isNext
-            ? '<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(37,99,235,.15);color:#2563eb;font-size:.72rem;font-weight:700;vertical-align:middle;">A SEGUIR</span>'
-            : '';
+          ? '<span class="schedule-badge current">NO AR AGORA</span>'
+          : it === next
+            ? '<span class="schedule-badge next">A SEGUIR</span>'
+            : it._isRepeat ? '<span class="schedule-badge repeat">REPRISE</span>' : '';
         const meta = it._kind === 'dj'
           ? 'Auto DJ • ' + Grade.format(it.duration)
           : escapeHtml(it.host || "Maranata TV") + (it.duration && (it.youtube || it.url) ? ' • ' + Grade.format(it.duration) : ' • Aviso');
-        return '<div class="schedule-item'+(isNow?' now':'')+'" data-program="'+escapeHtml(it.itemId||it.id)+'"><span class="schedule-time">'+escapeHtml(it.time)+'</span>'
+        return '<div class="schedule-item'+(isNow?' now':'')+'"><span class="schedule-time">'+escapeHtml(it.time)+'</span>'
           +'<div style="flex:1;min-width:0"><strong>'+escapeHtml(it.title)+'</strong>'+badge
           +'<p style="font-size:.82rem;color:var(--text-muted)">'+meta+'</p></div></div>';
-      }).join("");
-      updateStrip();
+      }).join("") || '<div class="card" style="text-align:center;color:var(--text-muted);">Nenhum programa agendado ou no Auto DJ para este dia.</div>';
+      if(html !== ultimaListaGrade){
+        listEl.innerHTML = html;
+        ultimaListaGrade = html;
+      }
     }
     function selecionarDiaGrade(day) {
       currentScheduleDay = day;
