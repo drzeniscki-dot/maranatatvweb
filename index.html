@@ -3183,7 +3183,7 @@ const Grade = (() => {
     }
     /* ==================== LIVE TV & AUTO DJ & PIP ==================== */
 // Reprodução via API oficial do YouTube. O canal continua no relógio da emissora.
-const tv={api:null,player:null,active:null,ready:false,failed:new Set(),timer:0,run:0,lastSeek:0,manualPause:false,manualShift:false,waiting:false,apiTimer:0,unavailable:false,bufferSince:0};
+const tv={api:null,player:null,ytPlayer:null,ytFrame:null,ytReady:false,html5Player:null,vinhetaGraceUntil:0,transitioning:false,active:null,ready:false,failed:new Set(),timer:0,run:0,lastSeek:0,manualPause:false,manualShift:false,waiting:false,apiTimer:0,unavailable:false,bufferSince:0};
 // O relógio da emissora permanece ativo durante uma pausa.
 const telaTv=()=>document.fullscreenElement||document.webkitFullscreenElement;
 function atualizarTelaTv(){
@@ -3249,7 +3249,7 @@ const barraTv=(()=>{
   function atualizar(state=estadoTv()){
     if(!podeOcultar(state)){
       // Uma breve espera pelo vídeo não deve ficar redimensionando a tela.
-      if(state===3&&host.classList.contains(quiet)&&tv.ready&&!tv.manualPause&&
+      if((state===3||tv.transitioning)&&host.classList.contains(quiet)&&!tv.manualPause&&
          !tv.waiting&&!tv.unavailable&&$('tvDelayed').hidden&&currentView==='live'&&!isPipActive&&!bar.hidden)return;
       mostrar();return;
     }
@@ -3452,15 +3452,29 @@ function showIdle(text){
   $('playerIdle').hidden=false;$('playerIdleText').textContent=text;
   aplicarMarcaTv($('idleLogo'));
 }
-function releasePlayer(){
-  tv.run++; clearTimeout(tv.apiTimer);limparAvisoTv();
-  const old=tv.player;tv.player=null;tv.ready=false;tv.waiting=false;comandosTv(-1);
+function releaseHtml5(){
+  const old=tv.html5Player;tv.html5Player=null;
   try{old?.destroy()}catch{}
+  const v=$('mainPlayerVideo');if(v)v.remove();
+}
+function releasePlayer(keepYoutube=false){
+  tv.run++; clearTimeout(tv.apiTimer);limparAvisoTv();tv.vinhetaGraceUntil=0;
+  releaseHtml5();
+  if(keepYoutube&&tv.ytPlayer&&tv.ytReady&&tv.ytFrame&&tv.ytFrame.isConnected){
+    try{tv.ytPlayer.pauseVideo()}catch{}
+    tv.ytFrame.style.display='none';
+    tv.player=null;tv.ready=false;tv.waiting=false;comandosTv(-1);
+    return;
+  }
+  const oldYt=tv.ytPlayer;tv.ytPlayer=null;tv.ytFrame=null;tv.ytReady=false;
+  const old=tv.player;tv.player=null;tv.ready=false;tv.waiting=false;comandosTv(-1);
+  try{oldYt?.destroy()}catch{}
+  if(old&&old!==oldYt)try{old?.destroy()}catch{}
   $('ytMount').replaceChildren();
 }
 function stopSignal(){
   clearInterval(tv.timer);tv.timer=0;releasePlayer();
-  tv.active=null;tv.manualPause=false;tv.manualShift=false;tv.unavailable=false;
+  tv.active=null;tv.transitioning=false;tv.manualPause=false;tv.manualShift=false;tv.unavailable=false;
 }
 function pausarSinalAoVivo(){
   if($('livePlayerHost').classList.contains('expanded'))sairTelaTv();
@@ -3488,7 +3502,7 @@ function skipSlot(key,reason){
   tvMessage(reason,true);syncSignal();
 }
 function alignPlayer(force=false){
-  if(!tv.ready||tv.manualPause||tv.manualShift||tv.waiting||!tv.active?.duration)return;
+  if(!tv.ready||tv.manualPause||tv.manualShift||tv.waiting||!tv.active?.duration||tv.active.kind==='vinheta')return;
   const p=planNow();
   if(!p||p.key!==tv.active.key)return;
   try{
@@ -3501,56 +3515,63 @@ function alignPlayer(force=false){
     }
   }catch{}
 }
-function playerEvents(run){
+function playerEvents(){
+  const isActiveYt=target=>Boolean(target&&target===tv.ytPlayer&&tv.player===tv.ytPlayer&&tv.active&&tv.active.source==='youtube');
   return {
     onReady(ev){
-      if(run!==tv.run)return;
+      if(ev.target!==tv.ytPlayer)return;
+      tv.ytReady=true;
+      if(!isActiveYt(ev.target))return;
       clearTimeout(tv.apiTimer);tv.ready=true;tv.unavailable=false;
       if(tv.muted===true)try{ev.target.mute()}catch{}
       aplicarLegendasTv(ev.target);
       comandosTv();
       const p=planNow();if(!p||p.key!==tv.active?.key){syncSignal();return}
       if(!tv.manualPause){
-        // O parâmetro start já aponta para o instante da grade. Corrigimos
-        // a sincronia depois de iniciar, sem buscar de novo durante o carregamento.
         try{if(estadoTv()!==1)ev.target.playVideo();else alignPlayer(true)}catch{}
       }
     },
     onStateChange(ev){
-      if(run!==tv.run||!tv.active)return;
+      if(!isActiveYt(ev.target))return;
       if(ev.data!==1)barraTv.atualizar(ev.data);
       if(ev.data===1){
-        tv.waiting=false;tv.manualPause=false;
+        tv.transitioning=false;tv.waiting=false;tv.manualPause=false;
+        if(tv.ytFrame)tv.ytFrame.style.display='';
         if(!tv.failed.size||tv.failed.size===1&&tv.failed.has(tv.ended))tvMessage('');
         else tvMessage('A fonte anterior terminou ou ficou indisponível. A programação continua.');
         aplicarLegendasTv(ev.target);alignPlayer(true);comandosTv(1);
       }else if(ev.data===2&&tv.ready&&!tv.waiting){
         tv.manualPause=true;comandosTv(2);tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
       }else if(ev.data===0){
+        // Oculta o iframe na hora para nunca exibir a tela de recomendações pós-vídeo do YouTube
+        if(tv.ytFrame)tv.ytFrame.style.display='none';
+        tv.transitioning=true;
         const old=tv.active;
+        const curRun=tv.run;
         if(old.kind==='live')tv.ended=old.key;
         const next=planNow();
         if(next?.key!==old.key){syncSignal();return}
         if(tv.manualShift){
           tv.manualShift=false;tvMessage('');
           try{if(next.duration)tv.player.seekTo(next.offset,true);tv.player.playVideo()}catch{syncSignal()}
-        }else if(old.duration && old.duration-next.offset<=2){
-          setTimeout(()=>{if(run===tv.run)syncSignal()},1100);
+        }else if(old.duration && old.duration-next.offset<=3){
+          setTimeout(()=>{if(curRun===tv.run)syncSignal()},Math.max(200,Math.min(1400,(old.duration-next.offset)*1000+150)));
         }else skipSlot(old.key,'Transmissão encerrada. Consultando o próximo programa.');
       }
     },
     onApiChange(ev){
-      if(run!==tv.run)return;
+      if(!isActiveYt(ev.target))return;
       aplicarLegendasTv(ev.target);
     },
-    onAutoplayBlocked(){
-      if(run!==tv.run)return;
+    onAutoplayBlocked(ev){
+      if(!isActiveYt(ev?.target||tv.ytPlayer))return;
+      tv.transitioning=false;if(tv.ytFrame)tv.ytFrame.style.display='';
       tv.waiting=true;comandosTv(-1);tvMessage('Toque em Assistir para iniciar o vídeo.');
     },
     onError(ev){
-      if(run!==tv.run)return;
+      if(!isActiveYt(ev.target))return;
       if(ev.data===153){
-        tv.unavailable=true;releasePlayer();
+        tv.unavailable=true;releasePlayer(false);
         showIdle('Abra o site pelo endereço publicado para assistir pelo YouTube.');
         tvMessage('O YouTube precisa identificar o site. Use o endereço HTTPS.',true);return;
       }
@@ -3572,13 +3593,14 @@ async function mountHtml5Player(p,run){
     state=s;
     if(s!==1)barraTv.atualizar(s);
     if(s===1){
-      tv.waiting=false;tv.manualPause=false;
+      tv.transitioning=false;tv.waiting=false;tv.manualPause=false;
       if(!tv.failed.size||tv.failed.size===1&&tv.failed.has(tv.ended))tvMessage('');
       else tvMessage('A fonte anterior terminou ou ficou indisponível. A programação continua.');
       alignPlayer(true);comandosTv(1);
     }else if(s===2&&tv.ready&&!tv.waiting){
       tv.manualPause=true;comandosTv(2);tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
     }else if(s===0){
+      tv.vinhetaGraceUntil=0;
       const old=tv.active;
       if(old?.kind==='live')tv.ended=old.key;
       const next=planNow();
@@ -3586,8 +3608,9 @@ async function mountHtml5Player(p,run){
       if(tv.manualShift){
         tv.manualShift=false;tvMessage('');
         try{if(next.duration)tv.player.seekTo(next.offset,true);tv.player.playVideo()}catch{syncSignal()}
-      }else if(old?.duration&&old.duration-next.offset<=2){
-        setTimeout(()=>{if(run===tv.run)syncSignal()},1100);
+      }else if(old?.kind==='vinheta'||(old?.duration&&old.duration-next.offset<=4)){
+        const waitMs=old?.duration?Math.max(150,Math.min(2000,(old.duration-next.offset)*1000+150)):300;
+        setTimeout(()=>{if(run===tv.run){tv.vinhetaGraceUntil=0;syncSignal()}},waitMs);
       }else skipSlot(old?.key,'Transmissão encerrada. Retomando a programação.');
     }
   };
@@ -3609,7 +3632,7 @@ async function mountHtml5Player(p,run){
       const pr=video.play();
       if(pr&&pr.catch)pr.catch(()=>{
         if(destroyed||run!==tv.run)return;
-        tv.waiting=true;comandosTv(-1);tvMessage('Toque em Assistir para iniciar o vídeo.');
+        tv.transitioning=false;tv.waiting=true;comandosTv(-1);tvMessage('Toque em Assistir para iniciar o vídeo.');
       });
     },
     pauseVideo(){try{video.pause()}catch{}},
@@ -3644,13 +3667,15 @@ async function mountHtml5Player(p,run){
   const onReady=()=>{
     if(destroyed||run!==tv.run)return;
     clearTimeout(tv.apiTimer);tv.ready=true;tv.unavailable=false;
-    if(p.duration&&p.offset>1)wrapper.seekTo(p.offset);
+    if(p.duration&&(p.kind==='vinheta'?p.offset>4:p.offset>1))wrapper.seekTo(p.offset);
     aplicarLegendasTv(wrapper);
     comandosTv();
     if(!tv.manualPause)wrapper.playVideo();
   };
   $('playerIdle').hidden=true;
-  $('ytMount').replaceChildren(video);
+  releaseHtml5();
+  $('ytMount').appendChild(video);
+  tv.html5Player=wrapper;
   tv.player=wrapper;
   tv.apiTimer=setTimeout(()=>{
     if(destroyed||run!==tv.run||tv.ready)return;
@@ -3688,10 +3713,14 @@ async function mountHtml5Player(p,run){
     video.addEventListener('loadedmetadata',onReady,{once:true});
   }
 }
-async function mountPlayer(p){
-  releasePlayer();const run=tv.run;
+async function mountPlayer(p,seamless=false){
+  const canReuseYt=Boolean(p.source==='youtube'&&p.vid&&tv.ytPlayer&&tv.ytReady&&tv.ytFrame&&tv.ytFrame.isConnected);
+  const keepYt=p.source==='hls'||p.source==='mp4'||canReuseYt;
+  tv.transitioning=Boolean(seamless&&!tv.manualPause);
+  releasePlayer(keepYt);const run=tv.run;
   tv.unavailable=false;tv.lastSeek=0;tv.manualShift=false;
-  showIdle('Carregando sinal…');
+  if(!canReuseYt&&!seamless)showIdle('Carregando sinal…');
+  else $('playerIdle').hidden=true;
   if(tv.manualPause)tvMessage('Pausado. Ao voltar, você acompanha a programação no horário atual.');
   else if(!tv.failed.size)tvMessage('');
   if(p.source==='hls'||p.source==='mp4'){
@@ -3702,6 +3731,30 @@ async function mountPlayer(p){
       tvMessage('Confira o link do sinal e toque em Recarregar sinal.',true);
     }
     return;
+  }
+  if(canReuseYt){
+    try{
+      const now=planNow();
+      if(!now||now.key!==p.key){syncSignal();return}
+      tv.ytFrame.title=p.title+' • Maranata TV Web';
+      tv.ytFrame.style.display='';
+      $('playerIdle').hidden=true;
+      tv.player=tv.ytPlayer;tv.ready=true;tv.waiting=false;
+      if(tv.muted===true)try{tv.ytPlayer.mute()}catch{}
+      else try{tv.ytPlayer.unMute()}catch{}
+      const startSec=now.duration?Math.floor(now.offset):0;
+      if(tv.manualPause){
+        tv.ytPlayer.cueVideoById({videoId:p.vid,startSeconds:startSec});
+      }else{
+        tv.ytPlayer.loadVideoById({videoId:p.vid,startSeconds:startSec});
+        try{tv.ytPlayer.playVideo()}catch{}
+      }
+      aplicarLegendasTv(tv.ytPlayer);
+      comandosTv();
+      return;
+    }catch{
+      releasePlayer(false);
+    }
   }
   try{
     const Y=await getYoutube();
@@ -3721,7 +3774,9 @@ async function mountPlayer(p){
     iframe.src=u.href;
     $('playerIdle').hidden=true;
     $('ytMount').replaceChildren(iframe);
-    tv.player=new Y.Player(iframe,{events:playerEvents(run)});
+    tv.ytFrame=iframe;tv.ytReady=false;
+    tv.ytPlayer=new Y.Player(iframe,{events:playerEvents()});
+    tv.player=tv.ytPlayer;
     tv.apiTimer=setTimeout(()=>{
       if(run!==tv.run||tv.ready)return;
       tv.unavailable=true;comandosTv(-1);tvMessage('O YouTube ainda não respondeu. Confira a conexão ou recarregue o sinal.',true);
@@ -3743,8 +3798,17 @@ function syncSignal(){
     return;
   }
   if(tv.active?.key!==p.key){
+    if(tv.active?.kind==='vinheta'&&tv.ready&&tv.html5Player){
+      const st=estadoTv();
+      if(st===1||st===3){
+        if(!tv.vinhetaGraceUntil)tv.vinhetaGraceUntil=Date.now()+6000;
+        if(Date.now()<tv.vinhetaGraceUntil)return;
+      }
+    }
+    const seamless=Boolean(tv.active&&!tv.manualPause&&!tv.waiting);
+    tv.vinhetaGraceUntil=0;
     tv.active=p;
-    mountPlayer(p);updateStrip();
+    mountPlayer(p,seamless);updateStrip();
   }else {tv.active=p;alignPlayer();verificarEsperaTv()}
 }
 function assistirAgora(){
@@ -3780,7 +3844,7 @@ function previewDuration(which){
     v.onloadedmetadata=()=>{
       if(closed)return;
       clearTimeout(tm);
-      const n=Math.round(v.duration);
+      const n=Math.ceil(v.duration);
       if(n>0&&n<=86400){$(which+'Duration').value=Grade.format(n);box.replaceChildren(v);showToast('Duração detectada: '+Grade.format(n));}
       else box.textContent='Digite a duração manualmente (ex: 00:15).';
     };
