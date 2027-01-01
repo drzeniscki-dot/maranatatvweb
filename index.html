@@ -2534,7 +2534,7 @@
       <h2 id="readerTitle" style="font-size:1.2rem;margin-bottom:6px;"></h2>
       <p id="readerDate" style="font-size:0.8rem;color:var(--text-muted);margin-bottom:14px;"></p>
       <div id="readerContent" style="font-size:0.95rem;line-height:1.7;white-space:pre-line;"></div>
-      <div id="readerSourceWrap" hidden style="margin-top:16px;"><a id="readerSourceLink" class="btn-secondary" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;">Ler matéria completa na fonte ↗</a></div>
+      <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;"><button type="button" class="btn-primary" onclick="compartilharNoticiaAtual()" style="display:inline-flex;align-items:center;gap:6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Compartilhar</button><span id="readerSourceWrap" hidden><a id="readerSourceLink" class="btn-secondary" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;">Ler matéria completa na fonte ↗</a></span></div>
     </div>
   </div>
   <!-- MEDIA PLAYER MODAL (CATALOG ITEMS) -->
@@ -4067,7 +4067,7 @@ function previewDuration(which){
       }
       el.innerHTML = list.slice(0, 6).map(n => {
         const img = n.image ? '<img class="news-thumb" src="' + escapeHtml(n.image) + '" alt="" />'
-          : '<div class="news-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2.4rem;">📰</div>';
+          : '<div class="news-thumb" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at 50% 35%,rgba(59,130,246,0.28),transparent 70%),linear-gradient(135deg,#0a1733,#132a5c);"><img src="logo.png" alt="Maranata TV Web" style="width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.45));" /><span style="font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:#bfdbfe;font-weight:600;">Maranata TV Web</span></div>';
         return '<article class="news-card" onclick="abrirLeitorNoticia(\'' + escapeHtml(n.id) + '\')">'
           + img
           + '<div class="news-body">'
@@ -4406,7 +4406,7 @@ function previewDuration(which){
       }
       grid.innerHTML = list.map(n => {
         const img = n.image ? '<img class="news-thumb" src="' + escapeHtml(n.image) + '" alt="" />'
-          : '<div class="news-thumb" style="display:flex;align-items:center;justify-content:center;font-size:2.4rem;">📰</div>';
+          : '<div class="news-thumb" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at 50% 35%,rgba(59,130,246,0.28),transparent 70%),linear-gradient(135deg,#0a1733,#132a5c);"><img src="logo.png" alt="Maranata TV Web" style="width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.45));" /><span style="font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:#bfdbfe;font-weight:600;">Maranata TV Web</span></div>';
         return '<article class="media-card" onclick="abrirLeitorNoticia(\'' + escapeHtml(n.id) + '\')">'
           + img
           + '<div class="news-body">'
@@ -4417,9 +4417,31 @@ function previewDuration(which){
           + '</div></article>';
       }).join("");
     }
+    let NOTICIA_ATUAL = null;
+    async function compartilharNoticiaAtual() {
+      const n = NOTICIA_ATUAL;
+      if (!n) return;
+      const siteUrl = location.origin + location.pathname;
+      const texto = (n.title || "Notícia") + (n.summary ? "\n\n" + n.summary : "") + "\n\nVeja mais na Maranata TV Web: " + siteUrl;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: n.title || "Maranata TV Web", text: (n.title || "") + " — Maranata TV Web", url: siteUrl });
+          return;
+        } catch (e) {
+          if (e && e.name === "AbortError") return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(texto);
+        showToast("Notícia copiada para compartilhar!");
+      } catch {
+        showToast("Copie o link do site para compartilhar.");
+      }
+    }
     function abrirLeitorNoticia(id) {
       const n = todasNoticias().find(x => x.id === id);
       if (!n) return;
+      NOTICIA_ATUAL = n;
       document.getElementById("readerTag").textContent = n.tag || "NOTÍCIA";
       document.getElementById("readerTitle").textContent = n.title;
       document.getElementById("readerDate").textContent = "Publicado: " + (n.date || "Recente") + (n.source ? " • " + n.source : "");
