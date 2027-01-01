@@ -2389,6 +2389,7 @@
       <div class="search-row">
         <input type="search" id="newsSearch" class="input" placeholder="Pesquisar notícias..." oninput="renderizarNoticiasPagina()" />
       </div>
+      <div class="day-tabs" id="newsCategoryTabs" style="margin-bottom:14px;"></div>
       <div class="catalog-grid" id="newsPageGrid"></div>
     </section>
     <!-- ==================== VIEW: DEVOCIONAL ==================== -->
@@ -2533,6 +2534,7 @@
       <h2 id="readerTitle" style="font-size:1.2rem;margin-bottom:6px;"></h2>
       <p id="readerDate" style="font-size:0.8rem;color:var(--text-muted);margin-bottom:14px;"></p>
       <div id="readerContent" style="font-size:0.95rem;line-height:1.7;white-space:pre-line;"></div>
+      <div id="readerSourceWrap" hidden style="margin-top:16px;"><a id="readerSourceLink" class="btn-secondary" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;">Ler matéria completa na fonte ↗</a></div>
     </div>
   </div>
   <!-- MEDIA PLAYER MODAL (CATALOG ITEMS) -->
@@ -4028,9 +4030,37 @@ function previewDuration(which){
       const txt = encodeURIComponent('"' + v.text + '" — ' + v.ref + "\n\nVia Maranata TV Web");
       window.open("https://wa.me/?text=" + txt, "_blank", "noopener");
     }
+    let AUTO_NEWS = [];
+    function todasNoticias() {
+      const manual = Array.isArray(STATE.news) ? STATE.news : [];
+      const seen = new Set(manual.map(n => String(n.title || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40)));
+      const auto = (AUTO_NEWS || []).filter(n => {
+        const k = String(n.title || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
+        return k && !seen.has(k);
+      });
+      return [...manual, ...auto];
+    }
+    async function carregarNoticiasAuto() {
+      try {
+        const res = await fetch("/api/news-auto");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data?.items)) {
+          AUTO_NEWS = data.items;
+          renderizarNoticiasHome();
+          if (typeof currentView !== "undefined" && currentView === "news") renderizarNoticiasPagina();
+          const listEl = document.getElementById("homeNewsList");
+          if (listEl) {
+            const empty = !todasNoticias().length;
+            listEl.hidden = empty;
+            if (listEl.previousElementSibling) listEl.previousElementSibling.hidden = empty;
+          }
+        }
+      } catch {}
+    }
     function renderizarNoticiasHome() {
       const el = document.getElementById("homeNewsList");
-      const list = STATE.news || [];
+      const list = todasNoticias();
       if (list.length === 0) {
         el.innerHTML = '<div class="card" style="width:100%;text-align:center;color:var(--text-muted);">Nenhuma notícia publicada ainda.</div>';
         return;
@@ -4332,15 +4362,42 @@ function previewDuration(which){
       document.getElementById("mediaModalIframe").removeAttribute("src");
       document.getElementById("mediaModal").classList.remove("open");
     }
+    let NEWS_FILTER = "todas";
+    function filtrarNoticias(cat) {
+      NEWS_FILTER = cat;
+      renderizarNoticiasPagina();
+    }
     function renderizarNoticiasPagina() {
       const grid = document.getElementById("newsPageGrid");
+      const tabsEl = document.getElementById("newsCategoryTabs");
       const q = (document.getElementById("newsSearch").value || "").toLowerCase().trim();
-      let list = STATE.news || [];
+      const all = todasNoticias();
+      if (tabsEl) {
+        const hasManual = all.some(n => !n.auto);
+        const cats = [
+          { id: "todas", label: "Todas" },
+          { id: "rs", label: "Bagé / RS" },
+          { id: "cristao", label: "Mundo Cristão" },
+        ];
+        if (hasManual) cats.push({ id: "emissora", label: "Da Emissora" });
+        tabsEl.innerHTML = cats.map(c =>
+          `<button type="button" class="day-tab${NEWS_FILTER === c.id ? ' active' : ''}" onclick="filtrarNoticias('${c.id}')">${c.label}</button>`
+        ).join("");
+      }
+      let list = all;
+      if (NEWS_FILTER === "rs") {
+        list = list.filter(n => /bag[ée]|rio grande/i.test(n.tag || ""));
+      } else if (NEWS_FILTER === "cristao") {
+        list = list.filter(n => /crist/i.test(n.tag || ""));
+      } else if (NEWS_FILTER === "emissora") {
+        list = list.filter(n => !n.auto);
+      }
       if (q) {
         list = list.filter(n =>
           (n.title || "").toLowerCase().includes(q) ||
           (n.summary || "").toLowerCase().includes(q) ||
-          (n.tag || "").toLowerCase().includes(q)
+          (n.tag || "").toLowerCase().includes(q) ||
+          (n.source || "").toLowerCase().includes(q)
         );
       }
       if (list.length === 0) {
@@ -4361,11 +4418,11 @@ function previewDuration(which){
       }).join("");
     }
     function abrirLeitorNoticia(id) {
-      const n = (STATE.news || []).find(x => x.id === id);
+      const n = todasNoticias().find(x => x.id === id);
       if (!n) return;
       document.getElementById("readerTag").textContent = n.tag || "NOTÍCIA";
       document.getElementById("readerTitle").textContent = n.title;
-      document.getElementById("readerDate").textContent = "Publicado: " + (n.date || "Recente");
+      document.getElementById("readerDate").textContent = "Publicado: " + (n.date || "Recente") + (n.source ? " • " + n.source : "");
       document.getElementById("readerContent").textContent = n.content || n.summary || "";
       const imgEl = document.getElementById("readerImg");
       if (n.image) {
@@ -4373,6 +4430,16 @@ function previewDuration(which){
         imgEl.classList.remove("hidden");
       } else {
         imgEl.classList.add("hidden");
+      }
+      const srcWrap = document.getElementById("readerSourceWrap");
+      const srcLink = document.getElementById("readerSourceLink");
+      const safeUrl = typeof secureUrl === "function" ? secureUrl(n.url) : (n.url && /^https:\/\//i.test(n.url) ? n.url : "");
+      if (srcWrap && srcLink && safeUrl) {
+        srcLink.href = safeUrl;
+        srcLink.textContent = "Ler matéria completa" + (n.source ? " em " + n.source : " na fonte") + " ↗";
+        srcWrap.hidden = false;
+      } else if (srcWrap) {
+        srcWrap.hidden = true;
       }
       document.getElementById("newsReaderModal").classList.add("open");
     }
@@ -4637,8 +4704,9 @@ function contextualNavigation(){
   grid.classList.toggle('compact',n<=6);
   $('radioPlayBtn').disabled=!STATE.config.radioUrl;
   if($('radioAudioEl').paused)$('radioStatusText').textContent=STATE.config.radioUrl?'Pronta para ouvir':'A rádio está fora do ar.';
-  $('homeNewsList').hidden=!STATE.news.length;
-  $('homeNewsList').previousElementSibling.hidden=!STATE.news.length;
+  const _hasNews=todasNoticias().length>0;
+  $('homeNewsList').hidden=!_hasNews;
+  $('homeNewsList').previousElementSibling.hidden=!_hasNews;
   const hero=document.querySelector('.banner-fallback.intro');
   if(hero){
     const im=document.createElement('img');
@@ -5849,6 +5917,8 @@ async function exportarIndexHtml(download){
       initRadioEvents();
       renderChannel();
       initSupabase();
+carregarNoticiasAuto();
+setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
       setInterval(()=>{if(!document.hidden)updateStrip()},5000);startObsProbe();
       document.querySelector('.brand').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();irPara('home')}});
       function isTemporadaAnoNovo(nowMs = Date.now()) {

@@ -151,8 +151,264 @@ async function handleMediaRequest(request, env, pathname) {
   return new Response(obj.body, { status: 200, headers });
 }
 
+
+// =========================================================================
+// ROBÔ DE NOTÍCIAS AUTOMÁTICAS (BAGÉ/RS + MUNDO CRISTÃO) — /api/news-auto
+// =========================================================================
+const NEWS_FEEDS = [
+  { name: "Folha do Sul Bagé", tag: "Bagé • RS", url: "https://www.jornalfolhadosul.com.br/rss", max: 4, fetchOg: true },
+  { name: "G1 Rio Grande do Sul", tag: "Rio Grande do Sul", url: "https://g1.globo.com/rss/g1/rs/rio-grande-do-sul/", max: 4, fetchOg: false },
+  { name: "Comunhão", tag: "Mundo Cristão", url: "https://comunhao.com.br/feed/", max: 4, fetchOg: false },
+  { name: "Gospel Prime", tag: "Mundo Cristão", url: "https://www.gospelprime.com.br/feed/", max: 4, fetchOg: false },
+  { name: "Pleno News", tag: "Mundo Cristão", url: "https://pleno.news/feed", max: 4, fetchOg: false },
+];
+
+const NEWS_BLOCK_RE = /\b(homic[íi]d|assassin|estupr|bala perdida|esquartej|suic[íi]d|tr[áa]fico de drogas|cad[áa]ver|chacina|feminic[íi]d|pedofil|abuso sexual|latroc[íi]n|tiroteio|morto a tiros|morta a tiros|executado a tiros|decapitad|morte de beb[êe]|viol[êe]ncia sexual|pornograf)\w*/i;
+
+function decodeXmlEntities(str) {
+  return String(str || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
+function stripHtmlTags(str) {
+  return decodeXmlEntities(str)
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractTag(block, tag) {
+  const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
+  return m ? m[1] : "";
+}
+
+function extractImageFromItem(block) {
+  const patterns = [
+    /<media:content[^>]+url=["']([^"']+)["']/i,
+    /<media:thumbnail[^>]+url=["']([^"']+)["']/i,
+    /<enclosure[^>]+type=["']image\/[^"']+["'][^>]+url=["']([^"']+)["']/i,
+    /<enclosure[^>]+url=["']([^"']+\.(?:jpg|jpeg|png|webp)[^"']*)["']/i,
+    /<img[^>]+src=["']([^"']+)["']/i,
+  ];
+  const decoded = decodeXmlEntities(block);
+  for (const re of patterns) {
+    const m = block.match(re) || decoded.match(re);
+    if (m && /^https:\/\//i.test(m[1]) && !/pixel|tracker|gravatar|1x1/i.test(m[1])) {
+      return m[1].replace(/&amp;/g, "&");
+    }
+  }
+  return "";
+}
+
+async function fetchOgImage(articleUrl) {
+  if (!articleUrl || !/^https:\/\//i.test(articleUrl)) return "";
+  try {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 3000);
+    const res = await fetch(articleUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; MaranataTVBot/1.0)" },
+      signal: ctrl.signal,
+      redirect: "follow",
+    });
+    clearTimeout(tm);
+    if (!res.ok) return "";
+    const html = (await res.text()).slice(0, 35000);
+    const m =
+      html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
+      html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+    if (m && /^https:\/\//i.test(m[1])) return m[1].replace(/&amp;/g, "&");
+  } catch {}
+  return "";
+}
+
+function fmtNewsDatePtBr(pubDateStr) {
+  const ts = Date.parse(pubDateStr || "");
+  if (!Number.isFinite(ts)) return { ts: Date.now(), label: "Hoje" };
+  try {
+    const label = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(ts));
+    return { ts, label };
+  } catch {
+    return { ts, label: "Recente" };
+  }
+}
+
+async function fetchSingleFeed(feed) {
+  try {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 6500);
+    const res = await fetch(feed.url, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; MaranataTVBot/1.0)" },
+      signal: ctrl.signal,
+      redirect: "follow",
+    });
+    clearTimeout(tm);
+    if (!res.ok) return [];
+    const xml = await res.text();
+    const rawItems = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || [];
+    const out = [];
+    let ogLookups = 0;
+
+    for (const block of rawItems) {
+      if (out.length >= feed.max) break;
+      const title = stripHtmlTags(extractTag(block, "title")).slice(0, 160);
+      const link = stripHtmlTags(extractTag(block, "link"));
+      if (!title || !/^https?:\/\//i.test(link)) continue;
+      if (NEWS_BLOCK_RE.test(title)) continue;
+
+      const rawDesc = extractTag(block, "description");
+      const rawEncoded = extractTag(block, "content:encoded");
+      const cleanDesc = stripHtmlTags(rawDesc).replace(/Leia mais.*$/i, "").trim();
+      const cleanFull = stripHtmlTags(rawEncoded || rawDesc).replace(/The post .* appeared first on .*$/i, "").trim();
+      if (NEWS_BLOCK_RE.test(cleanDesc.slice(0, 260))) continue;
+
+      let image = extractImageFromItem(block);
+      if (!image && feed.fetchOg && ogLookups < 3) {
+        ogLookups++;
+        image = await fetchOgImage(link);
+      }
+
+      const { ts, label } = fmtNewsDatePtBr(extractTag(block, "pubDate"));
+      const summary = (cleanDesc || title).slice(0, 220) + (cleanDesc.length > 220 ? "…" : "");
+      const bodyText = (cleanFull && cleanFull.length > cleanDesc.length ? cleanFull : cleanDesc || title).slice(0, 900);
+      const content = bodyText + (bodyText.length >= 900 ? "…" : "") + `\n\nFonte: ${feed.name}`;
+
+      // Deterministic safe ID
+      let hash = 0;
+      for (let i = 0; i < link.length; i++) hash = ((hash << 5) - hash + link.charCodeAt(i)) | 0;
+      const id = "auto_" + Math.abs(hash).toString(36);
+
+      out.push({
+        id,
+        title,
+        tag: feed.tag,
+        summary,
+        content,
+        image,
+        url: link.replace(/^http:\/\//i, "https://"),
+        source: feed.name,
+        date: label,
+        _ts: ts,
+        auto: true,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function maybeRewriteWithGemini(items, apiKey) {
+  if (!apiKey || !items.length) return items;
+  try {
+    const sample = items.slice(0, 8).map((it, idx) => ({
+      idx,
+      title: it.title,
+      source: it.source,
+      text: it.summary,
+    }));
+    const prompt =
+      "Você é redator da Maranata TV Web (TV cristã comunitária de Bagé, RS). " +
+      "Para cada notícia no JSON abaixo, escreva um resumo jornalístico próprio, respeitoso e objetivo em português do Brasil (2 parágrafos curtos, máximo 420 caracteres no total), sem inventar fatos. " +
+      "Retorne SOMENTE um array JSON com objetos {idx, content}.\n\n" +
+      JSON.stringify(sample);
+
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 8000);
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.3 },
+        }),
+      }
+    );
+    clearTimeout(tm);
+    if (!res.ok) return items;
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = JSON.parse(rawText);
+    if (Array.isArray(parsed)) {
+      for (const row of parsed) {
+        if (typeof row?.idx === "number" && typeof row?.content === "string" && items[row.idx]) {
+          items[row.idx].content = row.content.trim() + `\n\nFonte: ${items[row.idx].source}`;
+        }
+      }
+    }
+  } catch {}
+  return items;
+}
+
+async function buildAutoNewsPayload(env) {
+  const lists = await Promise.all(NEWS_FEEDS.map(fetchSingleFeed));
+  const merged = lists.flat().sort((a, b) => (b._ts || 0) - (a._ts || 0));
+  const seen = new Set();
+  const deduped = [];
+  for (const item of merged) {
+    const norm = item.title.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 48);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    deduped.push(item);
+    if (deduped.length >= 16) break;
+  }
+  await maybeRewriteWithGemini(deduped, env?.GEMINI_API_KEY);
+  const cleanItems = deduped.map(({ _ts, ...rest }) => rest);
+  return {
+    ok: true,
+    updatedAt: new Date().toISOString(),
+    items: cleanItems,
+  };
+}
+
+async function handleAutoNews(request, env, ctx) {
+  const cache = caches.default;
+  const cacheKey = new Request("https://maranatatvweb.internal/api/news-auto-v1", { method: "GET" });
+  const forceRefresh = new URL(request.url).searchParams.get("refresh") === "1";
+
+  if (!forceRefresh) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  const payload = await buildAutoNewsPayload(env);
+  const resp = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=1800",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+  } else {
+    await cache.put(cacheKey, resp.clone());
+  }
+  return resp;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -162,6 +418,11 @@ export default {
         return new Response("Bucket R2 não configurado.", { status: 503 });
       }
       return handleMediaRequest(request, env, pathname);
+    }
+
+    // 1.5. API pública de notícias automáticas (Bagé/RS + Mundo Cristão)
+    if (pathname === "/api/news-auto" && request.method === "GET") {
+      return handleAutoNews(request, env, ctx);
     }
 
     // 2. API de gerenciamento e upload R2 (protegida por login admin do Supabase)
@@ -320,5 +581,10 @@ export default {
 
     // 3. Demais arquivos estáticos do site (index.html, config.js, supabase.js, logo.png)
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(event, env, ctx) {
+    const req = new Request("https://maranatatvweb.internal/api/news-auto?refresh=1");
+    ctx.waitUntil(handleAutoNews(req, env, ctx));
   },
 };

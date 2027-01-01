@@ -12,5 +12,8 @@
       "binding": "MEDIA_BUCKET",
       "bucket_name": "maranata-midia"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 */2 * * *"]
+  }
 }
