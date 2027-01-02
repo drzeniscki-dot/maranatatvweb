@@ -3025,7 +3025,7 @@ function cleanData(raw){
     radioUrl:secureUrl(cfg.radioUrl),radioName:text(cfg.radioName),
     radioBulletinEvery:Number.isInteger(cfg.radioBulletinEvery)&&cfg.radioBulletinEvery>=0&&cfg.radioBulletinEvery<=10?cfg.radioBulletinEvery:2,
     radioSyncLive:cfg.radioSyncLive!==false,
-    radioTracks:Array.isArray(cfg.radioTracks)?cfg.radioTracks.slice(0,200).map(t=>({id:text(t?.id)||uid("rt"),title:text(t?.title).slice(0,120),artist:text(t?.artist).slice(0,80),url:secureUrl(t?.url),type:t?.type==="vinheta"?"vinheta":"musica"})).filter(t=>t.url):[],
+    radioTracks:Array.isArray(cfg.radioTracks)?cfg.radioTracks.slice(0,200).map(t=>({id:text(t?.id)||newId(),title:text(t?.title).slice(0,120),artist:text(t?.artist).slice(0,80),url:secureUrl(t?.url),type:t?.type==="vinheta"?"vinheta":"musica"})).filter(t=>t.url):[],
     djAnchor:cfg.djAnchor==='agora'?'agora':(Number.isSafeInteger(cfg.djAnchor)?cfg.djAnchor:0),
     socials:Object.fromEntries(['facebook','instagram','youtube','twitter'].map(k=>[k,secureUrl(cfg.socials?.[k])]))
   }};
@@ -6572,21 +6572,21 @@ setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
         const title = rawTitle || file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
         const artist = (document.getElementById("admRtArtist")?.value || "").trim();
         const type = (document.getElementById("admRtType")?.value || "musica") === "vinheta" ? "vinheta" : "musica";
-        if (!Array.isArray(STATE.config.radioTracks)) STATE.config.radioTracks = [];
-        STATE.config.radioTracks.push({ id: uid("rt"), title, artist, url, type });
-        await salvarCloud("Faixa adicionada à Rádio Maranata!");
-        renderAdminTab("transmissao");
+        await publish(s => {
+          if (!Array.isArray(s.config.radioTracks)) s.config.radioTracks = [];
+          s.config.radioTracks.push({ id: newId(), title, artist, url, type });
+        }, "Faixa adicionada à Rádio Maranata!");
       } catch (e) {
         showToast(e?.message || "Erro ao enviar áudio para o R2.");
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = origTxt; }
       }
     }
-    async function admRemoverFaixaRadio(idx) {
-      if (!Array.isArray(STATE.config.radioTracks)) return;
-      STATE.config.radioTracks.splice(idx, 1);
-      await salvarCloud("Faixa removida da Rádio.");
-      renderAdminTab("transmissao");
+    function admRemoverFaixaRadio(idx) {
+      return publish(s => {
+        if (!Array.isArray(s.config.radioTracks)) return;
+        s.config.radioTracks.splice(idx, 1);
+      }, "Faixa removida da Rádio.");
     }
     async function admGerarBoletimRadioAgora() {
       try {
