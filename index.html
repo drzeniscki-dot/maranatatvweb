@@ -5542,14 +5542,14 @@ async function fazerLogout(){
           + '<div class="form-group"><label class="form-label">Enviar áudio(s) MP3/WAV para o R2 (pode selecionar vários)</label><input id="admRtFile" type="file" multiple accept="audio/*,.mp3,.wav,.m4a,.ogg" class="input" /></div>'
           + '</div>'
           + '<div class="buttonRow" style="margin-bottom:12px;"><button type="button" class="btn-primary" id="btnAddRadioTrack" onclick="admUploadFaixaRadio()">⬆️ Subir Áudio e Adicionar à Rádio</button></div>'
-          + '<div id="admRadioTracksList">'
-          + ((STATE.config.radioTracks || []).length
-            ? (STATE.config.radioTracks || []).map((t, idx) =>
-                `<div class="radio-track-row"><div><strong>${t.type==='vinheta'?'📣':'🎵'} ${escapeHtml(t.title || 'Sem título')}</strong><div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(t.artist || (t.type==='vinheta'?'Vinheta':'Louvor'))}</div></div><button type="button" class="btn-danger" style="padding:6px 10px;font-size:0.8rem;" onclick="admRemoverFaixaRadio(${idx})">Remover</button></div>`
-              ).join('')
-            : '<p class="helper">Nenhuma música adicionada ainda. Enquanto isso, a Rádio Web já toca o Boletim de Notícias com voz realista.</p>')
+          + '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:14px 0 10px;">'
+          + '<div class="day-tabs" id="admRadioFilterTabs" style="margin:0;"></div>'
+          + '<input id="admRadioSearch" type="search" class="input" placeholder="Buscar faixa ou cantor..." style="max-width:240px;padding:8px 12px;font-size:0.85rem;" oninput="ADM_RADIO_PAGE=1;renderizarListaAdminRadio()" />'
           + '</div>'
+          + '<div id="admRadioTracksList"></div>'
+          + '<nav class="news-pagination" id="admRadioPagination" aria-label="Páginas da rádio" hidden></nav>'
           + '</div></div>';
+        renderizarListaAdminRadio();
       }
       else if(tab==="autodj"){ area.innerHTML=formDJ(); }
       else if(tab==="vinhetas"){ area.innerHTML=formVinhetas(); }
@@ -5876,10 +5876,97 @@ function formBibliotecaR2(){
       <p class="helper" style="margin-top:8px;">Quando o espaço chegar perto de 9,00 GB, novos envios são bloqueados automaticamente para manter o plano 100% gratuito. Basta apagar programas antigos abaixo para liberar espaço na hora.</p>
     </div>
     <div class="card">
-      <h3 style="margin-bottom:10px;">Vídeos salvos no R2</h3>
-      <div id="r2FileList"><p class="helper">Carregando lista de vídeos…</p></div>
+      <h3 style="margin-bottom:10px;">Arquivos salvos no R2 (TV e Rádio)</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 12px;">
+        <div class="day-tabs" id="r2FilterTabs" style="margin:0;"></div>
+        <input id="r2SearchInput" type="search" class="input" placeholder="Buscar arquivo..." style="max-width:240px;padding:8px 12px;font-size:0.85rem;" oninput="R2_PAGE=1;renderizarListaR2()" />
+      </div>
+      <div id="r2FileList"><p class="helper">Carregando lista de arquivos…</p></div>
+      <nav class="news-pagination" id="r2Pagination" aria-label="Páginas do R2" hidden></nav>
     </div>
   </div>`;
+}
+let R2_FILES_CACHE = [];
+let R2_FILTER = "todos";
+let R2_PAGE = 1;
+const R2_PER_PAGE = 20;
+function r2Filtrar(folder) {
+  R2_FILTER = folder;
+  R2_PAGE = 1;
+  renderizarListaR2();
+}
+function r2IrPagina(p) {
+  R2_PAGE = Math.max(1, Number(p) || 1);
+  renderizarListaR2();
+  const box = $('r2FilterTabs');
+  if (box) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function renderizarListaR2() {
+  const listEl = $('r2FileList');
+  const tabsEl = $('r2FilterTabs');
+  const pagEl = $('r2Pagination');
+  if (!listEl) return;
+  const all = R2_FILES_CACHE || [];
+  const cRadio = all.filter(f => f.folder === 'radio').length;
+  const cDj = all.filter(f => f.folder === 'autodj').length;
+  const cVin = all.filter(f => f.folder === 'vinhetas').length;
+  if (tabsEl) {
+    const tabs = [
+      { id: 'todos', label: `Todos (${all.length})` },
+      { id: 'radio', label: `🎵 Rádio (${cRadio})` },
+      { id: 'autodj', label: `🎧 Auto DJ TV (${cDj})` },
+      { id: 'vinhetas', label: `✨ Vinhetas TV (${cVin})` },
+    ];
+    tabsEl.innerHTML = tabs.map(t =>
+      `<button type="button" class="day-tab${R2_FILTER === t.id ? ' active' : ''}" onclick="r2Filtrar('${t.id}')">${t.label}</button>`
+    ).join('');
+  }
+  let filtered = all;
+  if (R2_FILTER !== 'todos') filtered = all.filter(f => f.folder === R2_FILTER);
+  const q = ($('r2SearchInput')?.value || '').toLowerCase().trim();
+  if (q) filtered = filtered.filter(f => (f.name || '').toLowerCase().includes(q));
+  if (!filtered.length) {
+    listEl.innerHTML = '<p class="helper">Nenhum arquivo encontrado nessa aba.</p>';
+    if (pagEl) { pagEl.innerHTML = ''; pagEl.hidden = true; }
+    return;
+  }
+  const totalPages = Math.max(1, Math.ceil(filtered.length / R2_PER_PAGE));
+  if (R2_PAGE > totalPages) R2_PAGE = totalPages;
+  if (R2_PAGE < 1) R2_PAGE = 1;
+  const start = (R2_PAGE - 1) * R2_PER_PAGE;
+  const slice = filtered.slice(start, start + R2_PER_PAGE);
+  listEl.innerHTML = slice.map(f => {
+    const badge = f.folder === 'radio' ? '🎵 Rádio' : (f.folder === 'vinhetas' ? '✨ Vinheta TV' : '🎧 Auto DJ TV');
+    const dt = f.uploaded ? new Date(f.uploaded).toLocaleDateString('pt-BR') : '';
+    const safeKey = escapeHtml(f.key).replace(/'/g, "\'");
+    const safeName = escapeHtml(f.name).replace(/'/g, "\'");
+    const safeUrl = escapeHtml(f.url).replace(/'/g, "\'");
+    return `<div class="admin-list-item">
+      <div class="admin-list-info">
+        <div class="admin-list-title">${badge} · ${escapeHtml(f.name)}</div>
+        <div class="admin-list-sub">${fmtTamanhoMidia(f.size)}${dt ? ' · Enviado em ' + dt : ''}</div>
+      </div>
+      <div class="buttonRow">
+        <button class="btn-secondary" onclick="copiarLinkR2('${safeUrl}')">📋 Link</button>
+        <a class="btn-secondary" href="${escapeHtml(f.url)}" target="_blank" rel="noopener">▶️ Abrir</a>
+        <button class="btn-danger" onclick="apagarArquivoR2('${safeKey}','${safeName}')">🗑️ Apagar</button>
+      </div>
+    </div>`;
+  }).join('');
+  if (pagEl) {
+    if (totalPages <= 1) {
+      pagEl.innerHTML = '';
+      pagEl.hidden = true;
+    } else {
+      let btns = `<button type="button" class="news-pag-btn" ${R2_PAGE <= 1 ? 'disabled' : ''} onclick="r2IrPagina(${R2_PAGE - 1})" aria-label="Página anterior">‹</button>`;
+      for (let p = 1; p <= totalPages; p++) {
+        btns += `<button type="button" class="news-pag-btn${p === R2_PAGE ? ' active' : ''}" onclick="r2IrPagina(${p})">${p}</button>`;
+      }
+      btns += `<button type="button" class="news-pag-btn" ${R2_PAGE >= totalPages ? 'disabled' : ''} onclick="r2IrPagina(${R2_PAGE + 1})" aria-label="Próxima página">›</button>`;
+      pagEl.innerHTML = `<div class="news-pag-row">${btns}</div><div class="news-pag-info">Página ${R2_PAGE} de ${totalPages} • ${filtered.length} arquivos</div>`;
+      pagEl.hidden = false;
+    }
+  }
 }
 async function carregarBibliotecaR2(){
   const quotaEl=$('r2QuotaBox'),listEl=$('r2FileList');
@@ -5905,29 +5992,8 @@ async function carregarBibliotecaR2(){
       <div style="width:100%;height:14px;background:rgba(148,163,184,0.25);border-radius:999px;overflow:hidden;">
         <div style="width:${pct}%;height:100%;background:${barColor};transition:width .3s;"></div>
       </div>`;
-    const files=data.files||[];
-    if(!files.length){
-      listEl.innerHTML='<p class="helper">Nenhum vídeo enviado para o R2 ainda. Use o botão de envio nas abas <strong>✨ Vinhetas</strong> ou <strong>🎧 Auto DJ</strong>.</p>';
-      return;
-    }
-    listEl.innerHTML=files.map(f=>{
-      const badge=f.folder==='vinhetas'?'✨ Vinheta':'🎧 Auto DJ';
-      const dt=f.uploaded?new Date(f.uploaded).toLocaleDateString('pt-BR'):'';
-      const safeKey=escapeHtml(f.key).replace(/'/g,"\\'");
-      const safeName=escapeHtml(f.name).replace(/'/g,"\\'");
-      const safeUrl=escapeHtml(f.url).replace(/'/g,"\\'");
-      return `<div class="admin-list-item">
-        <div class="admin-list-info">
-          <div class="admin-list-title">${badge} · ${escapeHtml(f.name)}</div>
-          <div class="admin-list-sub">${fmtTamanhoMidia(f.size)}${dt?' · Enviado em '+dt:''}</div>
-        </div>
-        <div class="buttonRow">
-          <button class="btn-secondary" onclick="copiarLinkR2('${safeUrl}')">📋 Link</button>
-          <a class="btn-secondary" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" style="text-decoration:none;">▶ Abrir</a>
-          <button class="btn-danger" onclick="apagarArquivoR2('${safeKey}','${safeName}')">🗑️ Apagar</button>
-        </div>
-      </div>`;
-    }).join('');
+    R2_FILES_CACHE = data.files || [];
+    renderizarListaR2();
   }catch(e){
     quotaEl.innerHTML='<p class="helper" style="color:#dc2626;">❌ '+escapeHtml(e?.message||String(e))+'</p>';
     listEl.innerHTML='';
@@ -6557,6 +6623,76 @@ setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
       setInterval(()=>{if(!document.hidden)carregarClimaBage()},900000);
     });
 
+    let ADM_RADIO_FILTER = "musica";
+    let ADM_RADIO_PAGE = 1;
+    const ADM_RADIO_PER_PAGE = 20;
+    function admFiltrarRadio(filtro) {
+      ADM_RADIO_FILTER = filtro;
+      ADM_RADIO_PAGE = 1;
+      renderizarListaAdminRadio();
+    }
+    function admIrPaginaRadio(p) {
+      ADM_RADIO_PAGE = Math.max(1, Number(p) || 1);
+      renderizarListaAdminRadio();
+      const box = document.getElementById("admRadioFilterTabs");
+      if (box) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function renderizarListaAdminRadio() {
+      const listEl = document.getElementById("admRadioTracksList");
+      const tabsEl = document.getElementById("admRadioFilterTabs");
+      const pagEl = document.getElementById("admRadioPagination");
+      if (!listEl) return;
+      const all = (STATE.config.radioTracks || []).map((t, origIdx) => ({ ...t, origIdx }));
+      const totalMusicas = all.filter(t => t.type !== "vinheta").length;
+      const totalVinhetas = all.filter(t => t.type === "vinheta").length;
+      if (tabsEl) {
+        const tabs = [
+          { id: "musica", label: `🎵 Músicas (${totalMusicas})` },
+          { id: "vinheta", label: `📣 Vinhetas (${totalVinhetas})` },
+          { id: "todas", label: `Todas (${all.length})` },
+        ];
+        tabsEl.innerHTML = tabs.map(tb =>
+          `<button type="button" class="day-tab${ADM_RADIO_FILTER === tb.id ? ' active' : ''}" onclick="admFiltrarRadio('${tb.id}')">${tb.label}</button>`
+        ).join("");
+      }
+      let filtered = all;
+      if (ADM_RADIO_FILTER === "musica") filtered = all.filter(t => t.type !== "vinheta");
+      else if (ADM_RADIO_FILTER === "vinheta") filtered = all.filter(t => t.type === "vinheta");
+      const q = (document.getElementById("admRadioSearch")?.value || "").toLowerCase().trim();
+      if (q) {
+        filtered = filtered.filter(t =>
+          (t.title || "").toLowerCase().includes(q) ||
+          (t.artist || "").toLowerCase().includes(q)
+        );
+      }
+      if (!filtered.length) {
+        listEl.innerHTML = '<p class="helper">Nenhuma faixa encontrada nessa aba.</p>';
+        if (pagEl) { pagEl.innerHTML = ""; pagEl.hidden = true; }
+        return;
+      }
+      const totalPages = Math.max(1, Math.ceil(filtered.length / ADM_RADIO_PER_PAGE));
+      if (ADM_RADIO_PAGE > totalPages) ADM_RADIO_PAGE = totalPages;
+      if (ADM_RADIO_PAGE < 1) ADM_RADIO_PAGE = 1;
+      const start = (ADM_RADIO_PAGE - 1) * ADM_RADIO_PER_PAGE;
+      const slice = filtered.slice(start, start + ADM_RADIO_PER_PAGE);
+      listEl.innerHTML = slice.map((t, i) =>
+        `<div class="radio-track-row"><div><strong>${start + i + 1}. ${t.type === 'vinheta' ? '📣' : '🎵'} ${escapeHtml(t.title || 'Sem título')}</strong><div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(t.artist || (t.type === 'vinheta' ? 'Vinheta' : 'Louvor'))}</div></div><button type="button" class="btn-danger" style="padding:6px 10px;font-size:0.8rem;" onclick="admRemoverFaixaRadio(${t.origIdx})">Remover</button></div>`
+      ).join("");
+      if (pagEl) {
+        if (totalPages <= 1) {
+          pagEl.innerHTML = "";
+          pagEl.hidden = true;
+        } else {
+          let btns = `<button type="button" class="news-pag-btn" ${ADM_RADIO_PAGE <= 1 ? 'disabled' : ''} onclick="admIrPaginaRadio(${ADM_RADIO_PAGE - 1})" aria-label="Página anterior">‹</button>`;
+          for (let p = 1; p <= totalPages; p++) {
+            btns += `<button type="button" class="news-pag-btn${p === ADM_RADIO_PAGE ? ' active' : ''}" onclick="admIrPaginaRadio(${p})">${p}</button>`;
+          }
+          btns += `<button type="button" class="news-pag-btn" ${ADM_RADIO_PAGE >= totalPages ? 'disabled' : ''} onclick="admIrPaginaRadio(${ADM_RADIO_PAGE + 1})" aria-label="Próxima página">›</button>`;
+          pagEl.innerHTML = `<div class="news-pag-row">${btns}</div><div class="news-pag-info">Página ${ADM_RADIO_PAGE} de ${totalPages} • ${filtered.length} faixas</div>`;
+          pagEl.hidden = false;
+        }
+      }
+    }
     async function admUploadFaixaRadio() {
       const fileInput = document.getElementById("admRtFile");
       const files = Array.from(fileInput?.files || []);
