@@ -5539,7 +5539,7 @@ async function fazerLogout(){
           + '</div>'
           + '<div class="form-row">'
           + '<div class="form-group"><label class="form-label">Tipo</label><select id="admRtType" class="select"><option value="musica">Música / Louvor</option><option value="vinheta">Vinheta de Áudio</option></select></div>'
-          + '<div class="form-group"><label class="form-label">Enviar arquivo MP3/WAV para o R2</label><input id="admRtFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" class="input" /></div>'
+          + '<div class="form-group"><label class="form-label">Enviar áudio(s) MP3/WAV para o R2 (pode selecionar vários)</label><input id="admRtFile" type="file" multiple accept="audio/*,.mp3,.wav,.m4a,.ogg" class="input" /></div>'
           + '</div>'
           + '<div class="buttonRow" style="margin-bottom:12px;"><button type="button" class="btn-primary" id="btnAddRadioTrack" onclick="admUploadFaixaRadio()">⬆️ Subir Áudio e Adicionar à Rádio</button></div>'
           + '<div id="admRadioTracksList">'
@@ -6559,25 +6559,51 @@ setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
 
     async function admUploadFaixaRadio() {
       const fileInput = document.getElementById("admRtFile");
-      const file = fileInput?.files?.[0];
-      if (!file) { showToast("Escolha um arquivo de áudio (MP3, M4A ou WAV)."); return; }
+      const files = Array.from(fileInput?.files || []);
+      if (!files.length) { showToast("Escolha um ou mais arquivos de áudio (MP3, M4A ou WAV)."); return; }
       const btn = document.getElementById("btnAddRadioTrack");
       const origTxt = btn ? btn.textContent : "";
+      const typedTitle = (document.getElementById("admRtTitle")?.value || "").trim();
+      const typedArtist = (document.getElementById("admRtArtist")?.value || "").trim();
+      const type = (document.getElementById("admRtType")?.value || "musica") === "vinheta" ? "vinheta" : "musica";
+      const added = [];
+      let lastErr = "";
       try {
-        if (btn) { btn.disabled = true; btn.textContent = "Enviando áudio (0%)..."; }
-        const url = await uploadViaR2(file, "radio", (pct) => {
-          if (btn) btn.textContent = `Enviando áudio (${pct}%)...`;
-        });
-        const rawTitle = (document.getElementById("admRtTitle")?.value || "").trim();
-        const title = rawTitle || file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
-        const artist = (document.getElementById("admRtArtist")?.value || "").trim();
-        const type = (document.getElementById("admRtType")?.value || "musica") === "vinheta" ? "vinheta" : "musica";
-        await publish(s => {
-          if (!Array.isArray(s.config.radioTracks)) s.config.radioTracks = [];
-          s.config.radioTracks.push({ id: newId(), title, artist, url, type });
-        }, "Faixa adicionada à Rádio Maranata!");
-      } catch (e) {
-        showToast(e?.message || "Erro ao enviar áudio para o R2.");
+        if (btn) btn.disabled = true;
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const prefix = files.length > 1 ? `Enviando ${i + 1}/${files.length}` : "Enviando áudio";
+          if (btn) btn.textContent = `${prefix} (0%)...`;
+          try {
+            const url = await uploadViaR2(file, "radio", (pct) => {
+              if (btn) btn.textContent = `${prefix} (${pct}%)...`;
+            });
+            const cleanBase = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").trim();
+            let title = cleanBase;
+            let artist = typedArtist;
+            if (files.length === 1 && typedTitle) {
+              title = typedTitle;
+            } else if (cleanBase.includes(" - ")) {
+              const parts = cleanBase.split(" - ");
+              if (!artist) artist = parts[0].trim();
+              title = parts.slice(1).join(" - ").trim() || cleanBase;
+            }
+            added.push({ id: newId(), title, artist, url, type });
+          } catch (e) {
+            lastErr = e?.message || "Erro ao enviar um dos arquivos.";
+            if (e?.code === "QUOTA_EXCEEDED") break;
+          }
+        }
+        if (added.length) {
+          const msg = added.length === 1
+            ? "Faixa adicionada à Rádio Maranata!"
+            : `${added.length} faixas adicionadas à Rádio Maranata!`;
+          await publish(s => {
+            if (!Array.isArray(s.config.radioTracks)) s.config.radioTracks = [];
+            for (const item of added) s.config.radioTracks.push(item);
+          }, msg);
+        }
+        if (lastErr) showToast(lastErr);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = origTxt; }
       }
