@@ -2154,6 +2154,75 @@
       font-size: 0.78rem;
       color: var(--text-muted);
     }
+  
+    /* Rádio Maranata Auto DJ + Boletim IA */
+    .radio-now-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(37, 99, 235, 0.16);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.30);
+      margin-bottom: 10px;
+    }
+    [data-theme="light"] .radio-now-badge {
+      background: rgba(37, 99, 235, 0.10);
+      color: #1d4ed8;
+    }
+    .radio-now-badge.bulletin {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+    [data-theme="light"] .radio-now-badge.bulletin {
+      color: #b45309;
+    }
+    .radio-controls-row {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .radio-bulletin-card {
+      margin-top: 16px;
+      text-align: left;
+    }
+    .radio-bulletin-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .radio-bulletin-list li {
+      font-size: 0.88rem;
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+    [data-theme="light"] .radio-bulletin-list li {
+      background: rgba(15, 23, 42, 0.03);
+    }
+    .radio-track-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
   </style>
 </head>
 <body>
@@ -2493,13 +2562,17 @@
         <div class="radio-disc" id="radioDisc">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         </div>
+        <div id="radioLiveTvBanner" hidden style="margin-bottom:12px;padding:10px 14px;border-radius:12px;background:rgba(220,38,38,0.14);border:1px solid rgba(220,38,38,0.35);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;text-align:left;"><span style="font-size:0.86rem;font-weight:700;">🔴 Estamos Ao Vivo na TV agora!</span><button type="button" class="btn-primary" style="padding:6px 12px;font-size:0.8rem;" onclick="pararRadioTotal();irPara('live')">Assistir Ao Vivo</button></div>
+        <div class="radio-now-badge" id="radioNowBadge">RÁDIO MARANATA 24H</div>
         <h2 id="radioStationTitle">Rádio Maranata Web</h2>
-        <p class="card-subtitle" id="radioStatusText">Pronta para tocar louvores e palavra 24h</p>
+        <p class="card-subtitle" id="radioStatusText">Louvores e boletins de notícias com voz realista</p>
         <div class="eq-bars" id="radioEqBars">
           <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
         </div>
-        <div style="display:flex;justify-content:center;gap:12px;margin-bottom:16px;">
+        <div class="radio-controls-row">
           <button class="btn-primary" id="radioPlayBtn" onclick="alternarRadio()">▶️ Ouvir Rádio Agora</button>
+          <button class="btn-secondary" id="radioNextBtn" style="display:none;" onclick="proximaFaixaRadio()">⏭️ Próxima</button>
+          <button class="btn-secondary" id="radioBulletinBtn" onclick="ouvirBoletimAgora()">🎙️ Boletim de Notícias</button>
         </div>
         <div style="max-width:260px;margin:0 auto;display:flex;align-items:center;gap:10px;">
           <span style="font-size:0.85rem;">🔈</span>
@@ -2507,6 +2580,15 @@
           <span style="font-size:0.85rem;">🔊</span>
         </div>
         <p style="font-size:0.8rem;color:var(--text-muted);margin-top:16px;">Você pode voltar para o início ou ler notícias enquanto a rádio continua tocando na barra inferior.</p>
+      </div>
+      <div class="card radio-bulletin-card" id="radioBulletinBox">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <strong style="font-size:0.95rem;">🎙️ Destaques do Boletim de Voz</strong>
+          <span id="radioBulletinMeta" style="font-size:0.78rem;color:var(--text-muted);">Atualizado automaticamente a cada 2h</span>
+        </div>
+        <ul class="radio-bulletin-list" id="radioBulletinHeadlines">
+          <li style="color:var(--text-muted);">Carregando manchetes do boletim...</li>
+        </ul>
       </div>
       <audio id="radioAudioEl" preload="none"></audio>
     </section>
@@ -2769,7 +2851,7 @@
         siteName:"MARANATA TV WEB",whatsapp:"",whatsappMsg:"Olá! Vim pelo site da Maranata TV Web.",
         pixKey:"",pixOwner:"",logoTv:"",logoIgreja:"",
         liveMode:"autodj",liveSerial:"",djAnchor:0,youtubeLiveUrl:"",youtubeChannelId:"",hlsLiveUrl:"",hlsStatusUrl:"",vinhetaEvery:0,
-        radioUrl:"",radioName:"Rádio Maranata Web",socials:{facebook:"",instagram:"",youtube:"",twitter:""}
+        radioUrl:"",radioName:"Rádio Maranata Web",radioTracks:[],radioBulletinEvery:2,radioSyncLive:true,socials:{facebook:"",instagram:"",youtube:"",twitter:""}
       },
       banners:[{id:"b1",tag:"BAGÉ • RS",title:"Maranata TV Web",subtitle:"Informação a serviço da comunidade.",action:"news"}],
       catalog:[],playlists:[],autodj:[],vinhetas:[],news:[],schedule:{},
@@ -2929,6 +3011,9 @@ function cleanData(raw){
     hlsLiveUrl:secureUrl(cfg.hlsLiveUrl),hlsStatusUrl:secureUrl(cfg.hlsStatusUrl),
     vinhetaEvery:Number.isInteger(cfg.vinhetaEvery)&&cfg.vinhetaEvery>=0&&cfg.vinhetaEvery<=20?cfg.vinhetaEvery:0,
     radioUrl:secureUrl(cfg.radioUrl),radioName:text(cfg.radioName),
+    radioBulletinEvery:Number.isInteger(cfg.radioBulletinEvery)&&cfg.radioBulletinEvery>=0&&cfg.radioBulletinEvery<=10?cfg.radioBulletinEvery:2,
+    radioSyncLive:cfg.radioSyncLive!==false,
+    radioTracks:Array.isArray(cfg.radioTracks)?cfg.radioTracks.slice(0,200).map(t=>({id:text(t?.id)||uid("rt"),title:text(t?.title).slice(0,120),artist:text(t?.artist).slice(0,80),url:secureUrl(t?.url),type:t?.type==="vinheta"?"vinheta":"musica"})).filter(t=>t.url):[],
     djAnchor:cfg.djAnchor==='agora'?'agora':(Number.isSafeInteger(cfg.djAnchor)?cfg.djAnchor:0),
     socials:Object.fromEntries(['facebook','instagram','youtube','twitter'].map(k=>[k,secureUrl(cfg.socials?.[k])]))
   }};
@@ -3323,6 +3408,11 @@ const Grade = (() => {
           desativarTelaFlutuanteSemPausar();
         }
       if(!tv.timer)ativarSinalAoVivo();else syncSignal();
+      } else if (viewName === "radio") {
+        carregarInfoBoletimRadio();
+        atualizarBannerLiveRadio();
+        const nextBtn = document.getElementById("radioNextBtn");
+        if (nextBtn) nextBtn.style.display = getRadioSongs().length > 0 ? "" : "none";
       } else if (viewName === "news") {
         renderizarNoticiasPagina();
       } else if (viewName === "devotional") {
@@ -4095,35 +4185,209 @@ function previewDuration(which){
 }
 
     /* ==================== RADIO WEB ==================== */
+    const RADIO_DJ = {
+      mode: "idle",
+      songIdx: 0,
+      songsSinceBulletin: 0,
+      vinhetaIdx: 0,
+      pendingBulletinAfterVinheta: false,
+      currentTitle: "",
+      currentSub: "",
+    };
+    function getRadioSongs() {
+      return (STATE.config.radioTracks || []).filter(t => t.url && t.type !== "vinheta");
+    }
+    function getRadioVinhetas() {
+      return (STATE.config.radioTracks || []).filter(t => t.url && t.type === "vinheta");
+    }
+    function atualizarMediaSessionRadio(title, artist) {
+      try {
+        if (!("mediaSession" in navigator)) return;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: title || (STATE.config.radioName || "Rádio Maranata Web"),
+          artist: artist || "Rádio Maranata Web • Bagé, RS",
+          artwork: [
+            { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+            { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          ],
+        });
+        navigator.mediaSession.setActionHandler("play", () => {
+          const a = document.getElementById("radioAudioEl");
+          if (a && a.paused) alternarRadio();
+        });
+        navigator.mediaSession.setActionHandler("pause", () => {
+          const a = document.getElementById("radioAudioEl");
+          if (a && !a.paused) a.pause();
+        });
+        navigator.mediaSession.setActionHandler("nexttrack", () => {
+          if (getRadioSongs().length > 0) proximaFaixaRadio();
+        });
+      } catch {}
+    }
+    function atualizarBadgeRadio(label, isBulletin) {
+      const b = document.getElementById("radioNowBadge");
+      if (!b) return;
+      b.textContent = label;
+      b.classList.toggle("bulletin", Boolean(isBulletin));
+      const nextBtn = document.getElementById("radioNextBtn");
+      if (nextBtn) nextBtn.style.display = getRadioSongs().length > 0 ? "" : "none";
+    }
+    let radioHlsInstance = null;
+    function limparHlsRadio() {
+      if (radioHlsInstance) {
+        try { radioHlsInstance.destroy(); } catch {}
+        radioHlsInstance = null;
+      }
+    }
+    function isSimulcastHlsAtivo() {
+      return STATE.config.radioSyncLive !== false && STATE.config.liveMode === "hls" && Boolean((STATE.config.hlsLiveUrl || "").trim());
+    }
+    function atualizarBannerLiveRadio() {
+      const b = document.getElementById("radioLiveTvBanner");
+      if (!b) return;
+      const showYtLive = STATE.config.radioSyncLive !== false && STATE.config.liveMode === "live" && Boolean((STATE.config.liveUrl || "").trim());
+      b.hidden = !showYtLive;
+      if (isSimulcastHlsAtivo() && RADIO_DJ.mode === "idle") {
+        atualizarBadgeRadio("🔴 AO VIVO COM A TV", false);
+        const st = document.getElementById("radioStatusText");
+        if (st && document.getElementById("radioAudioEl")?.paused) {
+          st.textContent = "Transmissão Ao Vivo sincronizada com a TV (OBS)";
+        }
+      }
+    }
+    function tocarAudioRadio(url, title, sub, mode) {
+      const audio = document.getElementById("radioAudioEl");
+      if (isPipActive) pausarSinalAoVivo();
+      limparHlsRadio();
+      RADIO_DJ.mode = mode;
+      RADIO_DJ.currentTitle = title;
+      RADIO_DJ.currentSub = sub;
+      const isM3u8 = /\.m3u8(\?|$)/i.test(url);
+      if (isM3u8 && window.Hls && Hls.isSupported() && !audio.canPlayType("application/vnd.apple.mpegurl")) {
+        radioHlsInstance = new Hls({ lowLatencyMode: true });
+        radioHlsInstance.loadSource(url);
+        radioHlsInstance.attachMedia(audio);
+      } else {
+        audio.src = url;
+      }
+      audio.volume = parseFloat(document.getElementById("radioVol").value || "0.85");
+      const badgeMap = { live: "AO VIVO", musica: "LOUVOR", vinheta: "VINHETA", boletim: "🎙️ BOLETIM DE NOTÍCIAS" };
+      atualizarBadgeRadio(badgeMap[mode] || "RÁDIO MARANATA", mode === "boletim");
+      const st = document.getElementById("radioStatusText");
+      if (st) st.textContent = title + (sub ? " • " + sub : "");
+      atualizarMediaSessionRadio(title, sub || (STATE.config.radioName || "Rádio Maranata Web"));
+      audio.play().catch(() => {
+        showToast("Toque novamente para iniciar o áudio.");
+      });
+    }
+    function proximaFaixaRadio() {
+      const songs = getRadioSongs();
+      const vinhetas = getRadioVinhetas();
+      const every = Number.isInteger(STATE.config.radioBulletinEvery) ? STATE.config.radioBulletinEvery : 2;
+      if (RADIO_DJ.pendingBulletinAfterVinheta) {
+        RADIO_DJ.pendingBulletinAfterVinheta = false;
+        tocarAudioRadio("/api/radio-bulletin?t=" + Math.floor(Date.now() / 60000), "Boletim Maranata Notícias", "Locução IA • Bagé e Mundo Cristão", "boletim");
+        return;
+      }
+      if (!songs.length) {
+        atualizarUIRadio(false);
+        return;
+      }
+      if (every > 0 && RADIO_DJ.songsSinceBulletin >= every) {
+        RADIO_DJ.songsSinceBulletin = 0;
+        if (vinhetas.length) {
+          const v = vinhetas[RADIO_DJ.vinhetaIdx % vinhetas.length];
+          RADIO_DJ.vinhetaIdx++;
+          RADIO_DJ.pendingBulletinAfterVinheta = true;
+          tocarAudioRadio(v.url, v.title || "Vinheta Maranata", "Rádio Maranata Web", "vinheta");
+          return;
+        }
+        tocarAudioRadio("/api/radio-bulletin?t=" + Math.floor(Date.now() / 60000), "Boletim Maranata Notícias", "Locução IA • Bagé e Mundo Cristão", "boletim");
+        return;
+      }
+      const song = songs[RADIO_DJ.songIdx % songs.length];
+      RADIO_DJ.songIdx = (RADIO_DJ.songIdx + 1) % songs.length;
+      RADIO_DJ.songsSinceBulletin++;
+      tocarAudioRadio(song.url, song.title || "Louvor", song.artist || "Rádio Maranata Web", "musica");
+    }
+    function ouvirBoletimAgora() {
+      RADIO_DJ.pendingBulletinAfterVinheta = false;
+      showToast("Carregando boletim de notícias em voz realista...");
+      tocarAudioRadio("/api/radio-bulletin?t=" + Math.floor(Date.now() / 60000), "Boletim Maranata Notícias", "Locução IA • Bagé e Mundo Cristão", "boletim");
+      carregarInfoBoletimRadio();
+    }
+    async function carregarInfoBoletimRadio() {
+      const listEl = document.getElementById("radioBulletinHeadlines");
+      const metaEl = document.getElementById("radioBulletinMeta");
+      if (!listEl) return;
+      try {
+        const res = await fetch("/api/radio-bulletin-info");
+        if (!res.ok) return;
+        const data = await res.json();
+        const headlines = (Array.isArray(data?.headlines) && data.headlines.length)
+          ? data.headlines
+          : todasNoticias().slice(0, 3).map(n => n.title);
+        if (headlines.length) {
+          listEl.innerHTML = headlines.map(h => `<li>• ${escapeHtml(h)}</li>`).join("");
+        } else {
+          listEl.innerHTML = '<li style="color:var(--text-muted);">Toque em "Boletim de Notícias" para ouvir os destaques desta hora.</li>';
+        }
+        if (metaEl && data?.updatedAt) {
+          const dt = new Date(data.updatedAt);
+          const hm = dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+          metaEl.textContent = "Boletim gravado às " + hm;
+        }
+      } catch {}
+    }
     function initRadioEvents() {
       const audio = document.getElementById("radioAudioEl");
       audio.addEventListener("play", () => atualizarUIRadio(true));
       audio.addEventListener("pause", () => atualizarUIRadio(false));
-      audio.addEventListener("ended", () => atualizarUIRadio(false));
+      audio.addEventListener("ended", () => {
+        if (RADIO_DJ.mode === "musica" || RADIO_DJ.mode === "vinheta" || (RADIO_DJ.mode === "boletim" && getRadioSongs().length > 0)) {
+          proximaFaixaRadio();
+        } else {
+          atualizarUIRadio(false);
+        }
+      });
       audio.addEventListener("error", () => {
+        if (RADIO_DJ.mode === "boletim" && getRadioSongs().length > 0) {
+          showToast("Boletim indisponível no momento — seguindo para o próximo louvor.");
+          proximaFaixaRadio();
+          return;
+        }
         atualizarUIRadio(false);
-        showToast("Não foi possível conectar ao stream da rádio. Verifique o link em Transmissão.");
+        showToast("Não foi possível carregar o áudio da rádio agora.");
       });
     }
     function alternarRadio() {
       const audio = document.getElementById("radioAudioEl");
-      const url = (STATE.config.radioUrl || "").trim();
-      if (!url) {
-        showToast("A rádio está fora do ar no momento.");
+      if (!audio.paused) {
+        audio.pause();
         return;
       }
-      if (audio.paused) {
-        if(isPipActive)pausarSinalAoVivo();
-        if (audio.src !== url) audio.src = url;
-        audio.volume = parseFloat(document.getElementById("radioVol").value || "0.85");
-        audio.play().catch(() => {
-          showToast("Toque novamente para iniciar o áudio.");
-        });
+      if (audio.src && RADIO_DJ.mode !== "idle") {
+        if (isPipActive) pausarSinalAoVivo();
+        audio.play().catch(() => showToast("Toque novamente para iniciar o áudio."));
+        return;
+      }
+      const songs = getRadioSongs();
+      const liveUrl = (STATE.config.radioUrl || "").trim();
+      if (isSimulcastHlsAtivo()) {
+        tocarAudioRadio(STATE.config.hlsLiveUrl.trim(), STATE.config.liveTitle || "Transmissão Ao Vivo", "Sincronizado com a TV • Maranata", "live");
+      } else if (liveUrl && STATE.config.radioSyncLive !== false && (STATE.config.liveMode === "live" || STATE.config.liveMode === "hls")) {
+        tocarAudioRadio(liveUrl, STATE.config.liveTitle || STATE.config.radioName || "Rádio Maranata Web", "Transmissão Ao Vivo", "live");
+      } else if (songs.length > 0) {
+        proximaFaixaRadio();
+      } else if (liveUrl) {
+        tocarAudioRadio(liveUrl, STATE.config.radioName || "Rádio Maranata Web", "Transmissão Ao Vivo", "live");
       } else {
-        audio.pause();
+        ouvirBoletimAgora();
       }
     }
     function pararRadioTotal() {
+      limparHlsRadio();
+      RADIO_DJ.mode = "idle";
       const audio = document.getElementById("radioAudioEl");
       audio.pause();
       audio.removeAttribute("src");
@@ -4965,8 +5229,7 @@ function initSupabase(){
   window.addEventListener('offline',()=>{cloud.online=false;syncStatus()});
 }
 function contextualNavigation(){
-  const active=new Set(['home','live','schedule','news','devotional']);
-  if(STATE.config.radioUrl)active.add('radio');
+  const active=new Set(['home','live','radio','schedule','news','devotional']);
   if(STATE.playlists.length)active.add('playlist');
   for(const x of STATE.catalog)active.add(x.type);
   for(const button of document.querySelectorAll('.app-tile,.drawer-nav button,.footer-links button,#catalogTabs button')){
@@ -4979,8 +5242,8 @@ function contextualNavigation(){
   grid.style.setProperty('--app-cols',n===4?2:n===7||n===8?4:3);
   grid.style.setProperty('--wide-cols',n===10?5:n<=6||n===9?n:4);
   grid.classList.toggle('compact',n<=6);
-  $('radioPlayBtn').disabled=!STATE.config.radioUrl;
-  if($('radioAudioEl').paused)$('radioStatusText').textContent=STATE.config.radioUrl?'Pronta para ouvir':'A rádio está fora do ar.';
+  $('radioPlayBtn').disabled=false;
+  if($('radioAudioEl').paused){ const _hasTracks=Array.isArray(STATE.config.radioTracks)&&STATE.config.radioTracks.length>0; $('radioStatusText').textContent=STATE.config.radioUrl?'Stream ao vivo pronto para ouvir':(_hasTracks?'Auto DJ pronto • Louvores + Boletim de Notícias':'Boletim de Notícias em voz realista pronto para ouvir'); }
   const _hasNews=todasNoticias().length>0;
   $('homeNewsList').hidden=!_hasNews;
   $('homeNewsList').previousElementSibling.hidden=!_hasNews;
@@ -5238,11 +5501,41 @@ async function fazerLogout(){
           + '<div class="form-group"><label class="form-label">ID ou Link do Canal YouTube (UC...)</label><input id="admChannelId" class="input" value="' + escapeHtml(STATE.config.youtubeChannelId) + '" placeholder="Ex: UCxxxxxxxxxxxxxxxxxxxxxx" /></div>'
           + '<div class="form-group"><label class="form-label" for="admLiveEnd">Voltar à grade às (opcional)</label><input type="time" id="admLiveEnd" class="input" value="' + (STATE.config.liveUntil>channelTime()?Grade.local(STATE.config.liveUntil).clock:'') + '" /><p class="helper">No horário escolhido, todos voltam à grade automaticamente.</p></div>'
           + '<div class="form-group"><label class="form-label">Nome da Rádio Web</label><input id="admRadioName" class="input" value="' + escapeHtml(STATE.config.radioName) + '" /></div>'
-          + '<div class="form-group"><label class="form-label">Link do Stream da Rádio (MP3/AAC/Zeno)</label><input id="admRadioUrl" class="input" value="' + escapeHtml(STATE.config.radioUrl) + '" /></div>'
+          + '<div class="form-group"><label class="form-label">Link do Stream da Rádio (opcional — MP3/AAC/Zeno)</label><input id="admRadioUrl" class="input" value="' + escapeHtml(STATE.config.radioUrl) + '" /></div>'
+          + '<div class="form-group" style="padding:10px 12px;border-radius:10px;background:rgba(37,99,235,0.08);border:1px solid rgba(59,130,246,0.25);">'
+          + '<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:0.9rem;">'
+          + '<input type="checkbox" id="admRadioSyncLive" style="width:18px;height:18px;"' + (STATE.config.radioSyncLive !== false ? ' checked' : '') + ' />'
+          + '<span>📡 Sincronizar Rádio automaticamente quando a TV entrar Ao Vivo (Simulcast)</span></label>'
+          + '<p class="helper" style="margin-top:6px;">Quando você clicar em "Entrar Ao Vivo (OBS)", a Rádio Web puxa automaticamente o áudio da live (toca até com a tela bloqueada). Ao encerrar a live, TV e Rádio voltam sozinhas para o Auto DJ.</p>'
+          + '</div>'
+          + '<div class="form-group"><label class="form-label">Frequência do Boletim de Notícias (Voz IA) na Rádio</label><select id="admRadioEvery" class="select">'
+          + [0,1,2,3,4,5].map(n => `<option value="${n}"${(Number.isInteger(STATE.config.radioBulletinEvery)?STATE.config.radioBulletinEvery:2)===n?' selected':''}>${n===0?'Desativado (só músicas)':`A cada ${n} música${n>1?'s':''}`}</option>`).join('')
+          + '</select></div>'
           + '<div class="buttonRow">'
           + '<button class="btn-primary" onclick="admSaveTransmissao()">Salvar Transmissão</button>'
+          + '<button class="btn-secondary" type="button" onclick="admGerarBoletimRadioAgora()">🎙️ Atualizar Boletim de Voz IA</button>'
           + (STATE.config.hlsLiveUrl && curMode!=='hls' ? '<button class="btn-secondary" onclick="startObsNow()">🔴 Entrar Ao Vivo (OBS)</button>' : '')
           + ((curMode==='live'||curMode==='hls') ? '<button class="btn-secondary" onclick="endLive()">⏹️ Encerrar live e voltar à grade</button>' : '')
+          + '</div>'
+          + '</div>'
+          + '<div class="card" style="margin-top:16px;">'
+          + '<h3 style="margin-bottom:6px;">🎵 Auto DJ da Rádio Maranata (MP3 no Cloudflare R2)</h3>'
+          + '<p class="helper" style="margin-bottom:12px;">Suba louvores e vinhetas em MP3/M4A/WAV direto no R2 (trava segura de 9 GB). A rádio toca em sequência até com a tela bloqueada e intercala o Boletim de Notícias com voz realista.</p>'
+          + '<div class="form-row">'
+          + '<div class="form-group"><label class="form-label">Título da faixa</label><input id="admRtTitle" class="input" placeholder="Ex: Bondade de Deus" /></div>'
+          + '<div class="form-group"><label class="form-label">Cantor / Ministério</label><input id="admRtArtist" class="input" placeholder="Ex: Coral Maranata" /></div>'
+          + '</div>'
+          + '<div class="form-row">'
+          + '<div class="form-group"><label class="form-label">Tipo</label><select id="admRtType" class="select"><option value="musica">Música / Louvor</option><option value="vinheta">Vinheta de Áudio</option></select></div>'
+          + '<div class="form-group"><label class="form-label">Enviar arquivo MP3/WAV para o R2</label><input id="admRtFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" class="input" /></div>'
+          + '</div>'
+          + '<div class="buttonRow" style="margin-bottom:12px;"><button type="button" class="btn-primary" id="btnAddRadioTrack" onclick="admUploadFaixaRadio()">⬆️ Subir Áudio e Adicionar à Rádio</button></div>'
+          + '<div id="admRadioTracksList">'
+          + ((STATE.config.radioTracks || []).length
+            ? (STATE.config.radioTracks || []).map((t, idx) =>
+                `<div class="radio-track-row"><div><strong>${t.type==='vinheta'?'📣':'🎵'} ${escapeHtml(t.title || 'Sem título')}</strong><div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(t.artist || (t.type==='vinheta'?'Vinheta':'Louvor'))}</div></div><button type="button" class="btn-danger" style="padding:6px 10px;font-size:0.8rem;" onclick="admRemoverFaixaRadio(${idx})">Remover</button></div>`
+              ).join('')
+            : '<p class="helper">Nenhuma música adicionada ainda. Enquanto isso, a Rádio Web já toca o Boletim de Notícias com voz realista.</p>')
           + '</div>'
           + '</div></div>';
       }
@@ -5382,6 +5675,10 @@ function admSaveTransmissao(){
     }else c.liveUntil=0;
     c.liveSerial=newId();c.radioName=readField('admRadioName')||'Rádio Maranata Web';
     c.radioUrl=optionalUrl('admRadioUrl');
+    const _re=document.getElementById('admRadioEvery');
+    if(_re) c.radioBulletinEvery=Math.max(0,Math.min(10,parseInt(_re.value,10)||0));
+    const _rs=document.getElementById('admRadioSyncLive');
+    if(_rs) c.radioSyncLive=Boolean(_rs.checked);
   },'Transmissão atualizada.');
   setTimeout(checkObsLive,300);
 }
@@ -6247,6 +6544,58 @@ setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
     carregarClimaBage();
       setInterval(()=>{if(!document.hidden)carregarClimaBage()},900000);
     });
+
+    async function admUploadFaixaRadio() {
+      const fileInput = document.getElementById("admRtFile");
+      const file = fileInput?.files?.[0];
+      if (!file) { showToast("Escolha um arquivo de áudio (MP3, M4A ou WAV)."); return; }
+      const btn = document.getElementById("btnAddRadioTrack");
+      const origTxt = btn ? btn.textContent : "";
+      try {
+        if (btn) { btn.disabled = true; btn.textContent = "Enviando áudio (0%)..."; }
+        const url = await uploadViaR2(file, "radio", (pct) => {
+          if (btn) btn.textContent = `Enviando áudio (${pct}%)...`;
+        });
+        const rawTitle = (document.getElementById("admRtTitle")?.value || "").trim();
+        const title = rawTitle || file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+        const artist = (document.getElementById("admRtArtist")?.value || "").trim();
+        const type = (document.getElementById("admRtType")?.value || "musica") === "vinheta" ? "vinheta" : "musica";
+        if (!Array.isArray(STATE.config.radioTracks)) STATE.config.radioTracks = [];
+        STATE.config.radioTracks.push({ id: uid("rt"), title, artist, url, type });
+        await salvarCloud("Faixa adicionada à Rádio Maranata!");
+        renderAdminTab("transmissao");
+      } catch (e) {
+        showToast(e?.message || "Erro ao enviar áudio para o R2.");
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+      }
+    }
+    async function admRemoverFaixaRadio(idx) {
+      if (!Array.isArray(STATE.config.radioTracks)) return;
+      STATE.config.radioTracks.splice(idx, 1);
+      await salvarCloud("Faixa removida da Rádio.");
+      renderAdminTab("transmissao");
+    }
+    async function admGerarBoletimRadioAgora() {
+      try {
+        const token = await getAdminJwt();
+        if (!token) { showToast("Faça login no Painel Admin novamente."); return; }
+        showToast("Gerando novo boletim de voz com Gemini TTS...");
+        const res = await fetch("/api/radio-bulletin/refresh", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          showToast("Boletim de voz atualizado com sucesso! (" + (data.model || "Gemini TTS") + ")");
+          carregarInfoBoletimRadio();
+        } else {
+          showToast("Não foi possível gerar o boletim agora (" + (data.status || res.status) + ").");
+        }
+      } catch {
+        showToast("Erro de conexão ao gerar o boletim de voz.");
+      }
+    }
 
     /* ===== PWA: Service Worker + Botão Instalar App ===== */
     let deferredPwaPrompt = null;

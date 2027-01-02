@@ -6,7 +6,7 @@ const SUPABASE_KEY = "sb_publishable_oUhLTCUTncsKK9sFgFsutQ_OantfTw1";
 const MAX_BUCKET_BYTES = 9_000_000_000;
 const MAX_FILE_BYTES = 2_000_000_000; // 2 GB por arquivo
 const SINGLE_UPLOAD_MAX = 10 * 1024 * 1024; // 10 MB para envio em 1 parte; acima disso usa multipart
-const ALLOWED_FOLDERS = new Set(["vinhetas", "autodj"]);
+const ALLOWED_FOLDERS = new Set(["vinhetas", "autodj", "radio"]);
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -428,6 +428,265 @@ async function handleAutoNews(request, env, ctx) {
   return resp;
 }
 
+
+// ==================== RÁDIO MARANATA: BOLETIM DE NOTÍCIAS COM VOZ REALISTA (GEMINI TTS) ====================
+const RADIO_BULLETIN_KEY = "radio/boletim-atual.wav";
+const RADIO_BULLETIN_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas
+
+function base64ToUint8Array(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function ensureWavHeader(bytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && // RIFF
+    bytes[8] === 0x57 && bytes[9] === 0x41 && bytes[10] === 0x56 && bytes[11] === 0x45   // WAVE
+  ) {
+    return bytes;
+  }
+  const dataSize = bytes.length;
+  const header = new ArrayBuffer(44);
+  const v = new DataView(header);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  writeStr(0, "RIFF");
+  v.setUint32(4, 36 + dataSize, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, channels, true);
+  v.setUint32(24, sampleRate, true);
+  v.setUint32(28, sampleRate * channels * (bitsPerSample / 8), true);
+  v.setUint16(32, channels * (bitsPerSample / 8), true);
+  v.setUint16(34, bitsPerSample, true);
+  writeStr(36, "data");
+  v.setUint32(40, dataSize, true);
+  const out = new Uint8Array(44 + dataSize);
+  out.set(new Uint8Array(header), 0);
+  out.set(bytes, 44);
+  return out;
+}
+
+function buildRadioBulletinScript(items) {
+  const list = Array.isArray(items) ? items : [];
+  const rs = list.filter(n => /bag[ée]|rio grande/i.test(n.tag || ""));
+  const cristao = list.filter(n => /crist/i.test(n.tag || ""));
+  const picked = [];
+  const usedIds = new Set();
+  const addItem = (it) => {
+    if (!it || usedIds.has(it.id) || picked.length >= 3) return;
+    usedIds.add(it.id);
+    picked.push(it);
+  };
+  if (rs[0]) addItem(rs[0]);
+  if (cristao[0]) addItem(cristao[0]);
+  if (rs[1]) addItem(rs[1]);
+  for (const it of list) addItem(it);
+
+  const cleanSentence = (s) =>
+    String(s || "")
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/Redação Maranata\s*•\s*Fonte:.*$/i, "")
+      .replace(/Fonte:.*$/i, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  if (!picked.length) {
+    return {
+      script: "Boletim Maranata Notícias! Acompanhe nossa programação 24 horas com louvores, palavra e informação a serviço da comunidade de Bagé e de todo o Rio Grande do Sul. Você ouve a Rádio Maranata Web!",
+      headlines: [],
+    };
+  }
+
+  const parts = ["Boletim Maranata Notícias! Confira os principais destaques desta hora."];
+  const labels = ["Primeiro destaque:", "Também em destaque:", "E para encerrar:"];
+  picked.forEach((it, idx) => {
+    const title = cleanSentence(it.title).replace(/[.!?]+$/, "");
+    const firstPara = cleanSentence((it.content || it.summary || "").split(/\n+/)[0]).slice(0, 175);
+    const body = firstPara && firstPara.toLowerCase().slice(0, 28) !== title.toLowerCase().slice(0, 28)
+      ? `${title}. ${firstPara}`
+      : title;
+    parts.push(`${labels[idx] || "Destaque:"} ${body.replace(/[.!?]+$/, "")}.`);
+  });
+  parts.push("Você ouve a Rádio Maranata Web, de Bagé para o mundo!");
+
+  return {
+    script: parts.join(" "),
+    headlines: picked.map(it => it.title),
+  };
+}
+
+async function synthesizeGeminiTts(script, apiKey) {
+  const key = String(apiKey || "").trim();
+  if (!key) return { ok: false, status: "no_key" };
+
+  const models = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
+  let lastStatus = "err";
+
+  for (const model of models) {
+    const variants = [
+      {
+        contents: [{
+          role: "user",
+          parts: [{
+            text: script,
+            speechMetadata: {
+              style: "Locutor de rádio jornalístico brasileiro, voz masculina clara, calorosa, natural e bem ritmada"
+            }
+          }]
+        }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: "Orus" } }
+          }
+        }
+      },
+      {
+        contents: [{ role: "user", parts: [{ text: script }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: { prebuiltVoiceConfig: { voiceName: "Orus" } }
+          }
+        }
+      }
+    ];
+
+    for (const bodyObj of variants) {
+      try {
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 24000);
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+            signal: ctrl.signal,
+            body: JSON.stringify(bodyObj),
+          }
+        );
+        clearTimeout(tm);
+        if (!res.ok) {
+          lastStatus = `${model}:http_${res.status}`;
+          if (res.status === 400) continue; // tenta schema alternativo
+          break;
+        }
+        const data = await res.json();
+        const parts = data?.candidates?.[0]?.content?.parts || [];
+        const audioPart = parts.find(p => p?.inlineData?.data);
+        if (!audioPart) {
+          lastStatus = `${model}:no_audio`;
+          continue;
+        }
+        const rawBytes = base64ToUint8Array(audioPart.inlineData.data);
+        const mime = String(audioPart.inlineData.mimeType || "audio/wav");
+        let sampleRate = 24000;
+        const rateMatch = mime.match(/rate=(\d+)/i);
+        if (rateMatch) sampleRate = Number(rateMatch[1]) || 24000;
+        const wavBytes = ensureWavHeader(rawBytes, sampleRate, 1, 16);
+        return { ok: true, bytes: wavBytes, model, status: "ok" };
+      } catch (e) {
+        lastStatus = `${model}:${e?.name === "AbortError" ? "timeout" : "err"}`;
+        break;
+      }
+    }
+  }
+  return { ok: false, status: lastStatus };
+}
+
+async function generateAndStoreRadioBulletin(env, newsItems, force = false) {
+  if (!env?.MEDIA_BUCKET) return { ok: false, status: "no_r2" };
+  try {
+    if (!force) {
+      const existing = await env.MEDIA_BUCKET.head(RADIO_BULLETIN_KEY);
+      if (existing?.uploaded && (Date.now() - existing.uploaded.getTime()) < RADIO_BULLETIN_TTL_MS) {
+        let headlines = [];
+        try { headlines = JSON.parse(existing.customMetadata?.headlines || "[]"); } catch {}
+        return {
+          ok: true,
+          cached: true,
+          status: "cached",
+          model: existing.customMetadata?.model || "",
+          updatedAt: existing.customMetadata?.updatedAt || existing.uploaded.toISOString(),
+          headlines,
+        };
+      }
+    }
+  } catch {}
+
+  let items = Array.isArray(newsItems) && newsItems.length ? newsItems : [];
+  if (!items.length) {
+    const payload = await buildAutoNewsPayload(env);
+    items = payload.items || [];
+  }
+
+  const { script, headlines } = buildRadioBulletinScript(items);
+  const tts = await synthesizeGeminiTts(script, env?.GEMINI_API_KEY);
+  if (!tts.ok) {
+    return { ok: false, status: tts.status, headlines };
+  }
+
+  const updatedAt = new Date().toISOString();
+  await env.MEDIA_BUCKET.put(RADIO_BULLETIN_KEY, tts.bytes, {
+    httpMetadata: {
+      contentType: "audio/wav",
+      cacheControl: "public, max-age=300",
+    },
+    customMetadata: {
+      updatedAt,
+      model: tts.model,
+      headlines: JSON.stringify(headlines).slice(0, 900),
+    },
+  });
+
+  return {
+    ok: true,
+    cached: false,
+    status: "ok",
+    model: tts.model,
+    updatedAt,
+    bytes: tts.bytes.length,
+    headlines,
+  };
+}
+
+async function handleRadioBulletinAudio(request, env) {
+  if (!env?.MEDIA_BUCKET) return new Response("R2 indisponível.", { status: 503 });
+  let head = await env.MEDIA_BUCKET.head(RADIO_BULLETIN_KEY);
+  const isStale = !head || !head.uploaded || (Date.now() - head.uploaded.getTime()) >= RADIO_BULLETIN_TTL_MS;
+  if (isStale) {
+    await generateAndStoreRadioBulletin(env, null, false);
+    head = await env.MEDIA_BUCKET.head(RADIO_BULLETIN_KEY);
+  }
+  if (!head) {
+    return new Response("Boletim de áudio ainda não disponível.", { status: 404 });
+  }
+  return handleMediaRequest(request, env, `/media/${RADIO_BULLETIN_KEY}`);
+}
+
+async function handleRadioBulletinInfo(env) {
+  if (!env?.MEDIA_BUCKET) return json({ ok: false, available: false, status: "no_r2" });
+  const head = await env.MEDIA_BUCKET.head(RADIO_BULLETIN_KEY);
+  if (!head) return json({ ok: true, available: false, status: "not_generated", headlines: [] });
+  let headlines = [];
+  try { headlines = JSON.parse(head.customMetadata?.headlines || "[]"); } catch {}
+  return json({
+    ok: true,
+    available: true,
+    status: "ok",
+    model: head.customMetadata?.model || "",
+    updatedAt: head.customMetadata?.updatedAt || (head.uploaded ? head.uploaded.toISOString() : ""),
+    size: head.size || 0,
+    headlines,
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -444,6 +703,20 @@ export default {
     // 1.5. API pública de notícias automáticas (Bagé/RS + Mundo Cristão)
     if (pathname === "/api/news-auto" && request.method === "GET") {
       return handleAutoNews(request, env, ctx);
+    }
+
+    // 1.6. Rádio Maranata: Boletim de notícias em voz realista (Gemini TTS salvo no R2)
+    if (pathname === "/api/radio-bulletin" && (request.method === "GET" || request.method === "HEAD")) {
+      return handleRadioBulletinAudio(request, env);
+    }
+    if (pathname === "/api/radio-bulletin-info" && request.method === "GET") {
+      return handleRadioBulletinInfo(env);
+    }
+    if (pathname === "/api/radio-bulletin/refresh" && request.method === "POST") {
+      const user = await verifyAdmin(request);
+      if (!user) return json({ error: "Faça login no Painel Admin para atualizar o boletim." }, 401);
+      const res = await generateAndStoreRadioBulletin(env, null, true);
+      return json(res, res.ok ? 200 : 502);
     }
 
     // 2. API de gerenciamento e upload R2 (protegida por login admin do Supabase)
@@ -605,7 +878,15 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    const req = new Request("https://maranatatvweb.internal/api/news-auto?refresh=1");
-    ctx.waitUntil(handleAutoNews(req, env, ctx));
+    ctx.waitUntil((async () => {
+      const req = new Request("https://maranatatvweb.internal/api/news-auto?refresh=1");
+      const resp = await handleAutoNews(req, env, ctx);
+      try {
+        const data = await resp.clone().json();
+        await generateAndStoreRadioBulletin(env, data?.items || [], true);
+      } catch {
+        await generateAndStoreRadioBulletin(env, null, true);
+      }
+    })());
   },
 };
