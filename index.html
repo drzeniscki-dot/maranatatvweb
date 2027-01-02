@@ -6,7 +6,8 @@
   <title>Maranata TV Web • Bagé, RS</title>
   <meta name="description" content="Notícias, reportagens, programação cristã e transmissões da Maranata TV Web de Bagé, RS." />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta name="theme-color" content="#0d1e4c" />
+  <meta name="theme-color" id="metaThemeColor" content="#0d1e4c" />
+  <script>(function(){try{if(localStorage.getItem("maranata_theme")==="light"){document.documentElement.setAttribute("data-theme","light");var m=document.getElementById("metaThemeColor");if(m)m.setAttribute("content","#fffdf9");}}catch(e){}})();</script>
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,6 +20,7 @@
   <script src="supabase.js"></script>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #0e1116;
       --bg-elev: #151a22;
       --bg-card: #181e28;
@@ -39,6 +41,7 @@
       --radius: 16px;
     }
     [data-theme="light"] {
+      color-scheme: light;
       --bg: #f1f5f9;
       --bg-elev: #ffffff;
       --bg-card: #ffffff;
@@ -3185,7 +3188,20 @@ const Grade = (() => {
       try{localStorage.setItem('maranata_theme',prox)}catch{}
       atualizarIconeTema(prox);
     }
+    function atualizarBarraSistemaTema(theme) {
+      const cor = theme === "light" ? "#fffdf9" : "#0d1e4c";
+      let meta = document.getElementById("metaThemeColor") || document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "theme-color";
+        meta.id = "metaThemeColor";
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute("content", cor);
+      document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
+    }
     function atualizarIconeTema(theme) {
+      atualizarBarraSistemaTema(theme);
       const svg = document.getElementById("themeIcon");
       if (!svg) return;
       if (theme === "dark") {
