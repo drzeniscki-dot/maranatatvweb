@@ -3264,7 +3264,49 @@ const Grade = (() => {
       }
     }
     /* ==================== NAVIGATION ==================== */
-    function irPara(viewName) {
+    function atualizarHashRota(viewName, opts) {
+      if (opts && opts.skipHistory) return;
+      try {
+        let nextHash = "";
+        if (viewName === "catalog") {
+          nextHash = "#catalog/" + encodeURIComponent(currentCatalogCat || "filme");
+        } else if (viewName === "news") {
+          nextHash = NEWS_PAGE > 1 ? ("#news/" + NEWS_PAGE) : "#news";
+        } else if (viewName && viewName !== "home") {
+          nextHash = "#" + viewName;
+        }
+        const curHash = window.location.hash || "";
+        if (curHash !== nextHash) {
+          const base = window.location.pathname + window.location.search;
+          const url = nextHash ? (base + nextHash) : base;
+          if (opts && opts.replace) history.replaceState(null, "", url);
+          else history.pushState(null, "", url);
+        }
+      } catch {}
+    }
+    function restaurarRotaDaUrl() {
+      const raw = (window.location.hash || "").replace(/^#/, "").trim();
+      if (!raw) {
+        if (currentView !== "home") irPara("home", { skipHistory: true });
+        return;
+      }
+      if (raw.startsWith("catalog/")) {
+        const cat = decodeURIComponent(raw.slice(8)) || "filme";
+        abrirCatalogo(cat, { skipHistory: true });
+        return;
+      }
+      if (raw === "news" || raw.startsWith("news/")) {
+        const p = parseInt(raw.split("/")[1], 10);
+        NEWS_PAGE = (Number.isFinite(p) && p >= 1) ? p : 1;
+        irPara("news", { skipHistory: true });
+        return;
+      }
+      const allowed = new Set(["home", "live", "radio", "news", "devotional", "schedule"]);
+      if (allowed.has(raw)) {
+        irPara(raw, { skipHistory: true });
+      }
+    }
+    function irPara(viewName, opts) {
       if (currentView === "live" && viewName !== "live" && !isPipActive) {
         pausarSinalAoVivo();
       }
@@ -3273,6 +3315,7 @@ const Grade = (() => {
       if (target) {
         target.classList.add("active");
         currentView = viewName;
+        atualizarHashRota(viewName, opts);
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
       if (viewName === "live") {
@@ -3288,11 +3331,11 @@ const Grade = (() => {
         currentScheduleDay=Grade.local(channelTime()).day;renderizarGradePagina();
       }
     }
-    function abrirCatalogo(cat) {
+    function abrirCatalogo(cat, opts) {
       currentCatalogCat = cat || "filme";
       const searchEl = document.getElementById("catalogSearch");
       if (searchEl) searchEl.value = "";
-      irPara("catalog");
+      irPara("catalog", opts);
       const titles = {
         reportagem: "Reportagens",
         filme: "Filmes",
@@ -4537,6 +4580,7 @@ function previewDuration(which){
     }
     function irParaPaginaNoticias(page) {
       NEWS_PAGE = Math.max(1, Number(page) || 1);
+      atualizarHashRota("news", { replace: true });
       renderizarNoticiasPagina();
       const view = document.getElementById("view-news");
       if (view) view.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -6149,6 +6193,8 @@ async function exportarIndexHtml(download){
       initTheme();
       initRadioEvents();
       renderChannel();
+      restaurarRotaDaUrl();
+      window.addEventListener("popstate", restaurarRotaDaUrl);
       initSupabase();
 carregarNoticiasAuto();
 setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
