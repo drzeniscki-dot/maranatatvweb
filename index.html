@@ -2102,6 +2102,58 @@
       justify-content: center;
     }
     .pwa-install-close:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+  
+    /* Paginação da seção Notícias */
+    .news-pagination {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin: 22px 0 8px;
+    }
+    .news-pagination[hidden] { display: none !important; }
+    .news-pag-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .news-pag-btn {
+      min-width: 38px;
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .news-pag-btn:hover:not(:disabled):not(.active) {
+      background: var(--bg-card-hover);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+    .news-pag-btn:active:not(:disabled) { transform: scale(0.96); }
+    .news-pag-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+    .news-pag-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    .news-pag-info {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
   </style>
 </head>
 <body>
@@ -2484,10 +2536,11 @@
         <span class="view-title">Notícias</span>
       </div>
       <div class="search-row">
-        <input type="search" id="newsSearch" class="input" placeholder="Pesquisar notícias..." oninput="renderizarNoticiasPagina()" />
+        <input type="search" id="newsSearch" class="input" placeholder="Pesquisar notícias..." oninput="NEWS_PAGE=1;renderizarNoticiasPagina()" />
       </div>
       <div class="day-tabs" id="newsCategoryTabs" style="margin-bottom:14px;"></div>
       <div class="catalog-grid" id="newsPageGrid"></div>
+      <nav class="news-pagination" id="newsPagination" aria-label="Páginas de notícias" hidden></nav>
     </section>
     <!-- ==================== VIEW: DEVOCIONAL ==================== -->
     <section id="view-devotional" class="page-view">
@@ -4475,9 +4528,19 @@ function previewDuration(which){
       document.getElementById("mediaModal").classList.remove("open");
     }
     let NEWS_FILTER = "todas";
+    let NEWS_PAGE = 1;
+    const NEWS_PER_PAGE = 10;
     function filtrarNoticias(cat) {
       NEWS_FILTER = cat;
+      NEWS_PAGE = 1;
       renderizarNoticiasPagina();
+    }
+    function irParaPaginaNoticias(page) {
+      NEWS_PAGE = Math.max(1, Number(page) || 1);
+      renderizarNoticiasPagina();
+      const view = document.getElementById("view-news");
+      if (view) view.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "smooth" });
     }
     function renderizarNoticiasPagina() {
       const grid = document.getElementById("newsPageGrid");
@@ -4512,11 +4575,32 @@ function previewDuration(which){
           (n.source || "").toLowerCase().includes(q)
         );
       }
+      const pagEl = document.getElementById("newsPagination");
       if (list.length === 0) {
         grid.innerHTML = '<div class="card" style="grid-column:1/-1;text-align:center;color:var(--text-muted);">Nenhuma notícia encontrada.</div>';
+        if (pagEl) { pagEl.innerHTML = ""; pagEl.hidden = true; }
         return;
       }
-      grid.innerHTML = list.map(n => {
+      const totalPages = Math.max(1, Math.ceil(list.length / NEWS_PER_PAGE));
+      if (NEWS_PAGE > totalPages) NEWS_PAGE = totalPages;
+      if (NEWS_PAGE < 1) NEWS_PAGE = 1;
+      const startIdx = (NEWS_PAGE - 1) * NEWS_PER_PAGE;
+      const pageItems = list.slice(startIdx, startIdx + NEWS_PER_PAGE);
+      if (pagEl) {
+        if (totalPages <= 1) {
+          pagEl.innerHTML = "";
+          pagEl.hidden = true;
+        } else {
+          let btns = `<button type="button" class="news-pag-btn" ${NEWS_PAGE <= 1 ? 'disabled' : ''} onclick="irParaPaginaNoticias(${NEWS_PAGE - 1})" aria-label="Página anterior">‹</button>`;
+          for (let p = 1; p <= totalPages; p++) {
+            btns += `<button type="button" class="news-pag-btn${p === NEWS_PAGE ? ' active' : ''}" onclick="irParaPaginaNoticias(${p})" aria-label="Página ${p}"${p === NEWS_PAGE ? ' aria-current="page"' : ''}>${p}</button>`;
+          }
+          btns += `<button type="button" class="news-pag-btn" ${NEWS_PAGE >= totalPages ? 'disabled' : ''} onclick="irParaPaginaNoticias(${NEWS_PAGE + 1})" aria-label="Próxima página">›</button>`;
+          pagEl.innerHTML = `<div class="news-pag-row">${btns}</div><div class="news-pag-info">Página ${NEWS_PAGE} de ${totalPages} • ${list.length} notícias</div>`;
+          pagEl.hidden = false;
+        }
+      }
+      grid.innerHTML = pageItems.map(n => {
         const img = n.image ? '<img class="news-thumb" src="' + escapeHtml(n.image) + '" alt="" />'
           : '<div class="news-thumb" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at 50% 35%,rgba(59,130,246,0.28),transparent 70%),linear-gradient(135deg,#0a1733,#132a5c);"><img src="logo.png" alt="Maranata TV Web" style="width:64px;height:64px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,0.45));" /><span style="font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:#bfdbfe;font-weight:600;">Maranata TV Web</span></div>';
         return '<article class="media-card" onclick="abrirLeitorNoticia(\'' + escapeHtml(n.id) + '\')">'
