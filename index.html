@@ -2023,6 +2023,82 @@
     }
     .ny-close:hover{background:rgba(245,197,99,0.22);color:#fff}
     [data-theme="light"] .ny-close{background:rgba(255,255,255,0.8);color:#78350f;border-color:rgba(180,130,30,0.28)}
+  
+    /* Card compacto de instalação do App (PWA) na Home */
+    .pwa-install-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      margin: 0 0 18px 0;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.14), rgba(13, 30, 76, 0.28));
+      border: 1px solid rgba(59, 130, 246, 0.30);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    }
+    [data-theme="light"] .pwa-install-card {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(219, 234, 254, 0.65));
+      border-color: rgba(37, 99, 235, 0.22);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .pwa-install-card[hidden] { display: none !important; }
+    .pwa-install-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+    .pwa-install-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .pwa-install-title {
+      font-size: 0.93rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .pwa-install-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .pwa-install-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .pwa-install-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 15px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .pwa-install-btn:hover { background: var(--primary-hover); }
+    .pwa-install-btn:active { transform: scale(0.97); }
+    .pwa-install-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 0.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pwa-install-close:hover { background: rgba(255,255,255,0.08); color: var(--text); }
   </style>
 </head>
 <body>
@@ -2149,6 +2225,18 @@
           </div>
           <span class="tile-label">Grade</span>
         </button>
+      </div>
+      <!-- Card Instalar App (PWA) -->
+      <div class="pwa-install-card" id="pwaInstallCard" hidden>
+        <img class="pwa-install-icon" src="/icon-192.png" alt="Maranata TV" />
+        <div class="pwa-install-info">
+          <div class="pwa-install-title">Instale o App da Maranata TV</div>
+          <div class="pwa-install-sub">Assista em tela cheia direto do celular</div>
+        </div>
+        <div class="pwa-install-actions">
+          <button type="button" class="pwa-install-btn" onclick="instalarAppPwa()">Instalar</button>
+          <button type="button" class="pwa-install-close" onclick="fecharCardPwa()" aria-label="Fechar aviso de instalação" title="Agora não">✕</button>
+        </div>
       </div>
       <!-- Versículo do Dia -->
       <div class="card">
@@ -6023,14 +6111,21 @@ setInterval(carregarNoticiasAuto, 15 * 60 * 1000);
       const ua = navigator.userAgent || "";
       return /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
     }
+    function fecharCardPwa() {
+      const card = document.getElementById("pwaInstallCard");
+      if (card) card.hidden = true;
+      try { sessionStorage.setItem("maranata_pwa_card_closed", "1"); } catch {}
+    }
     function atualizarBotaoPwa() {
       const btn = document.getElementById("btnInstallPwa");
-      if (!btn) return;
-      if (isPwaInstalled()) {
-        btn.style.display = "none";
-        return;
+      const card = document.getElementById("pwaInstallCard");
+      const canInstall = !isPwaInstalled() && Boolean(deferredPwaPrompt || isIosSafari());
+      if (btn) btn.style.display = canInstall ? "" : "none";
+      if (card) {
+        let dismissed = false;
+        try { dismissed = sessionStorage.getItem("maranata_pwa_card_closed") === "1"; } catch {}
+        card.hidden = !canInstall || dismissed;
       }
-      btn.style.display = (deferredPwaPrompt || isIosSafari()) ? "" : "none";
     }
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
