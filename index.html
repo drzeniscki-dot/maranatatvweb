@@ -873,16 +873,28 @@
     /* RADIO PLAYER & MINI BAR */
     .radio-card { text-align: center; padding: 28px 20px; }
     .radio-disc {
-      width: 92px;
-      height: 92px;
+      width: 108px;
+      height: 108px;
       border-radius: 50%;
-      background: linear-gradient(135deg, #f59e0b, #d97706);
+      background: radial-gradient(circle at 35% 30%, #1e40af 0%, #0d1e4c 58%, #070d1f 100%);
+      border: 3px solid rgba(59, 130, 246, 0.55);
       color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
       margin: 0 auto 16px;
-      box-shadow: 0 10px 26px rgba(245,158,11,0.35);
+      padding: 14px;
+      box-shadow: 0 10px 28px rgba(37, 99, 235, 0.35), inset 0 0 0 6px rgba(255, 255, 255, 0.05);
+      position: relative;
+      overflow: hidden;
+    }
+    .radio-disc img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
+      user-select: none;
+      pointer-events: none;
     }
     .radio-disc.playing { animation: spinSlow 6s linear infinite; }
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -2560,7 +2572,7 @@
       </div>
       <div class="card radio-card">
         <div class="radio-disc" id="radioDisc">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <img src="logo.png?v=1080" alt="Rádio Maranata Web" />
         </div>
         <div id="radioLiveTvBanner" hidden style="margin-bottom:12px;padding:10px 14px;border-radius:12px;background:rgba(220,38,38,0.14);border:1px solid rgba(220,38,38,0.35);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;text-align:left;"><span style="font-size:0.86rem;font-weight:700;">🔴 Estamos Ao Vivo na TV agora!</span><button type="button" class="btn-primary" style="padding:6px 12px;font-size:0.8rem;" onclick="pararRadioTotal();irPara('live')">Assistir Ao Vivo</button></div>
         <div class="radio-now-badge" id="radioNowBadge">RÁDIO MARANATA 24H</div>
